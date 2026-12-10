@@ -4,6 +4,7 @@
     <application
         android:allowBackup="false"
         android:label="Shefo Home"
+        android:icon="@drawable/ic_launcher"
         android:theme="@android:style/Theme.Holo.NoActionBar"
         android:usesCleartextTraffic="true">
         <activity
