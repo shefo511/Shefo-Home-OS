@@ -17,6 +17,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -343,7 +344,7 @@ public class HomeActivity extends Activity {
                 deviceGrid.addView(row, rp);
             }
             View tile = deviceCard(device);
-            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, dp(125), 1);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, dp(164), 1);
             if (i % 2 == 0) tp.rightMargin = dp(5); else tp.leftMargin = dp(5);
             row.addView(tile, tp);
         }
@@ -382,6 +383,27 @@ public class HomeActivity extends Activity {
         TextView sub = text(detail, 10, MUTED);
         sub.setSingleLine(true);
         tile.addView(sub);
+
+        final String deviceId = device.optString("id", "");
+        final boolean linked = isTruthy(device.opt("relay_enabled")) && deviceId.length() > 0;
+        final boolean currentlyOn = currentDeviceState(device);
+        TextView control = text(linked ? (currentlyOn ? "TURN OFF" : "TURN ON") : "NOT CONNECTED", 10,
+                linked ? (currentlyOn ? WHITE : Color.rgb(8, 12, 11)) : MUTED);
+        control.setGravity(Gravity.CENTER);
+        control.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        control.setBackground(surface(linked ? (currentlyOn ? Color.rgb(75, 91, 77) : GREEN) : Color.rgb(34, 40, 36),
+                linked ? (currentlyOn ? Color.rgb(100, 120, 100) : GREEN) : Color.rgb(50, 58, 52), 10));
+        LinearLayout.LayoutParams controlParams = new LinearLayout.LayoutParams(-1, dp(31));
+        controlParams.topMargin = dp(9);
+        tile.addView(control, controlParams);
+        control.setEnabled(linked);
+        if (linked) {
+            control.setOnClickListener(v -> {
+                control.setEnabled(false);
+                control.setText("SENDING…");
+                setDeviceState(deviceId, !currentlyOn, control);
+            });
+        }
         return tile;
     }
 
@@ -405,6 +427,14 @@ public class HomeActivity extends Activity {
         return "READY";
     }
 
+    private boolean currentDeviceState(JSONObject device) {
+        Object reported = device.opt("reported_state");
+        if (reported != null && reported != JSONObject.NULL) return isTruthy(reported);
+        Object desired = device.opt("desired_state");
+        if (desired != null && desired != JSONObject.NULL) return isTruthy(desired);
+        return false;
+    }
+
     private int stateColor(JSONObject device) {
         String state = deviceState(device);
         if (state.contains("ON")) return GREEN;
@@ -420,6 +450,58 @@ public class HomeActivity extends Activity {
             return "true".equalsIgnoreCase(s) || "1".equals(s) || "on".equalsIgnoreCase(s);
         }
         return false;
+    }
+
+
+    private void setDeviceState(final String deviceId, final boolean targetState, final TextView control) {
+        final String token = apiToken;
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            int code = -1;
+            String responseBody = "";
+            try {
+                String path = "/api/devices/" + deviceId + "/state";
+                connection = (HttpURLConnection)new URL(serverUrl + path).openConnection();
+                connection.setConnectTimeout(5000);
+                connection.setReadTimeout(5000);
+                connection.setRequestMethod("POST");
+                connection.setDoOutput(true);
+                connection.setUseCaches(false);
+                connection.setRequestProperty("X-API-Token", token);
+                connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+                byte[] payload = new JSONObject().put("state", targetState).toString().getBytes("UTF-8");
+                connection.setFixedLengthStreamingMode(payload.length);
+                connection.getOutputStream().write(payload);
+                code = connection.getResponseCode();
+                InputStream stream = code >= 400 ? connection.getErrorStream() : connection.getInputStream();
+                if (stream != null) {
+                    BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"));
+                    StringBuilder body = new StringBuilder();
+                    String line;
+                    while ((line = reader.readLine()) != null) body.append(line);
+                    reader.close();
+                    responseBody = body.toString();
+                }
+            } catch (Exception e) {
+                responseBody = e.getMessage() == null ? "Connection error" : e.getMessage();
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+            final int resultCode = code;
+            final String resultBody = responseBody;
+            runOnUiThread(() -> {
+                control.setEnabled(true);
+                if (resultCode >= 200 && resultCode < 300) {
+                    Toast.makeText(HomeActivity.this, targetState ? "ON command queued" : "OFF command queued", Toast.LENGTH_SHORT).show();
+                    control.setText("UPDATING…");
+                    handler.postDelayed(() -> refreshCore(), 900);
+                } else {
+                    String message = resultCode < 0 ? resultBody : ("Command failed (" + resultCode + ")");
+                    Toast.makeText(HomeActivity.this, message, Toast.LENGTH_LONG).show();
+                    control.setText(targetState ? "TURN ON" : "TURN OFF");
+                }
+            });
+        }, "shefo-device-command").start();
     }
 
     private void showOffline() {
