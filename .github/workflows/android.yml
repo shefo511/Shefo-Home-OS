@@ -44,23 +44,26 @@ jobs:
           gradle-version: '6.7.1'
 
       - name: Prepare signing key
+        id: signing
         shell: bash
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ]; then
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/shefo-release.jks"
             echo "ANDROID_KEYSTORE_FILE=$GITHUB_WORKSPACE/shefo-release.jks" >> "$GITHUB_ENV"
             echo "RELEASE_BUILD=true" >> "$GITHUB_ENV"
+            echo "release=true" >> "$GITHUB_OUTPUT"
           else
             echo "RELEASE_BUILD=false" >> "$GITHUB_ENV"
+            echo "release=false" >> "$GITHUB_OUTPUT"
             echo "Signing secrets are not configured; building a debug APK only."
           fi
 
       - name: Build signed release APK
-        if: env.RELEASE_BUILD == 'true'
+        if: steps.signing.outputs.release == 'true'
         run: gradle --no-daemon assembleRelease
 
       - name: Build debug APK
-        if: env.RELEASE_BUILD != 'true'
+        if: steps.signing.outputs.release != 'true'
         run: gradle --no-daemon assembleDebug
 
       - name: Upload release APK artifact
