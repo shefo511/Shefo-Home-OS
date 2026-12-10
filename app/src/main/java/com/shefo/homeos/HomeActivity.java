@@ -4,14 +4,15 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -25,47 +26,46 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 public class HomeActivity extends Activity {
     private static final String DEFAULT_SERVER = "http://192.168.100.5:8001";
     private static final long REFRESH_MS = 30000L;
+    private static final int BG = Color.rgb(8, 12, 11);
+    private static final int PANEL = Color.rgb(19, 25, 22);
+    private static final int PANEL_ALT = Color.rgb(24, 32, 27);
+    private static final int GREEN = Color.rgb(174, 255, 75);
+    private static final int MUTED = Color.rgb(139, 151, 142);
+    private static final int WHITE = Color.rgb(239, 245, 239);
 
     private final Handler handler = new Handler();
-    private TextView connectionText;
-    private TextView espText;
-    private TextView devicesText;
-    private TextView timersText;
-    private TextView deviceListText;
-    private TextView clockText;
-    private TextView infoText;
-
-    private String serverUrl;
-    private String apiToken;
+    private TextView connectionText, espText, devicesText, timersText;
+    private TextView clockText, dateText, deviceCountText, timerCountText, deviceListText, infoText;
+    private LinearLayout deviceGrid;
+    private String serverUrl, apiToken;
     private long lastInteraction;
     private boolean ambient = false;
-    private boolean refreshing = false;
+    private volatile boolean refreshing = false;
 
     private final Runnable refreshRunnable = new Runnable() {
         @Override public void run() {
             updateClock();
             refreshCore();
-            if (System.currentTimeMillis() - lastInteraction >= 3 * 60 * 1000L && !ambient) {
-                setAmbient(true);
-            }
+            if (System.currentTimeMillis() - lastInteraction >= 3 * 60 * 1000L && !ambient) setAmbient(true);
             handler.postDelayed(this, REFRESH_MS);
         }
     };
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        requestWindowFeature(Window.FEATURE_NO_TITLE);
-
         serverUrl = getPreferences(MODE_PRIVATE).getString("server", DEFAULT_SERVER);
         apiToken = getPreferences(MODE_PRIVATE).getString("api_token", "");
         lastInteraction = System.currentTimeMillis();
-
         buildUi();
         handler.post(refreshRunnable);
     }
@@ -74,124 +74,172 @@ public class HomeActivity extends Activity {
         return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
+    private GradientDrawable surface(int color, int strokeColor, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        if (strokeColor != Color.TRANSPARENT) d.setStroke(dp(1), strokeColor);
+        return d;
+    }
+
     private TextView text(String value, int size, int color) {
         TextView v = new TextView(this);
         v.setText(value);
         v.setTextSize(size);
         v.setTextColor(color);
+        v.setIncludeFontPadding(false);
         return v;
     }
 
-    private LinearLayout card() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(18), dp(16), dp(18), dp(16));
-        box.setBackgroundColor(Color.rgb(28, 31, 34));
-        return box;
+    private TextView eyebrow(String value) {
+        TextView v = text(value, 10, MUTED);
+        v.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        v.setLetterSpacing(0.12f);
+        return v;
+    }
+
+    private LinearLayout vertical() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    private LinearLayout horizontal() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
     }
 
     private void buildUi() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(26), dp(18), dp(26), dp(18));
-        root.setBackgroundColor(Color.rgb(12, 14, 16));
+        LinearLayout root = vertical();
+        root.setPadding(dp(25), dp(18), dp(25), dp(15));
+        root.setBackgroundColor(BG);
 
-        LinearLayout header = new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView brand = text("SHEFO HOME", 23, Color.WHITE);
+        LinearLayout header = horizontal();
+        LinearLayout brandBlock = vertical();
+        TextView brand = text("shefo", 27, WHITE);
         brand.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView subtitle = eyebrow("HOME  /  LOCAL DISPLAY");
+        subtitle.setPadding(0, dp(4), 0, 0);
+        brandBlock.addView(brand);
+        brandBlock.addView(subtitle);
+        header.addView(brandBlock, new LinearLayout.LayoutParams(0, -2, 1));
 
-        Button settings = new Button(this);
-        settings.setText("SETTINGS");
-        settings.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showSettingsDialog(); }
-        });
-        header.addView(settings);
+        LinearLayout timeBlock = vertical();
+        timeBlock.setGravity(Gravity.RIGHT);
+        clockText = text("--:--", 34, WHITE);
+        clockText.setTypeface(Typeface.DEFAULT, Typeface.NORMAL);
+        dateText = text("--", 11, MUTED);
+        dateText.setGravity(Gravity.RIGHT);
+        dateText.setPadding(0, dp(3), 0, 0);
+        timeBlock.addView(clockText);
+        timeBlock.addView(dateText);
+        header.addView(timeBlock);
+
+        TextView settings = text("⚙", 23, GREEN);
+        settings.setGravity(Gravity.CENTER);
+        settings.setBackground(surface(PANEL, Color.rgb(43, 57, 46), 16));
+        LinearLayout.LayoutParams settingsParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+        settingsParams.leftMargin = dp(18);
+        header.addView(settings, settingsParams);
+        settings.setOnClickListener(v -> showSettingsDialog());
         root.addView(header);
 
-        clockText = text("--:--", 46, Color.WHITE);
-        clockText.setPadding(0, dp(16), 0, 0);
-        root.addView(clockText);
+        View line = new View(this);
+        line.setBackgroundColor(Color.rgb(37, 48, 40));
+        LinearLayout.LayoutParams lineParams = new LinearLayout.LayoutParams(-1, dp(1));
+        lineParams.topMargin = dp(15);
+        lineParams.bottomMargin = dp(15);
+        root.addView(line, lineParams);
 
-        infoText = text("SHEFO CORE V2  •  LOCAL NETWORK", 13, Color.LTGRAY);
-        root.addView(infoText);
+        LinearLayout statusRow = horizontal();
+        statusRow.addView(statusCard("CORE SERVER", "CHECKING…", true), new LinearLayout.LayoutParams(0, dp(82), 1));
+        View gap = new View(this);
+        statusRow.addView(gap, new LinearLayout.LayoutParams(dp(10), 1));
+        statusRow.addView(statusCard("ESP8266", "WAITING…", false), new LinearLayout.LayoutParams(0, dp(82), 1));
+        root.addView(statusRow);
 
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, dp(112));
-        rowParams.topMargin = dp(20);
-        root.addView(row, rowParams);
+        LinearLayout summary = horizontal();
+        summary.setPadding(0, dp(17), 0, dp(13));
+        LinearLayout deviceSummary = vertical();
+        deviceSummary.addView(eyebrow("CONNECTED DEVICES"));
+        deviceCountText = text("—", 25, WHITE);
+        deviceCountText.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        deviceSummary.addView(deviceCountText);
+        summary.addView(deviceSummary, new LinearLayout.LayoutParams(0, -2, 1));
 
-        LinearLayout serverCard = card();
-        serverCard.addView(text("CORE SERVER", 12, Color.LTGRAY));
-        connectionText = text("CHECKING…", 20, Color.WHITE);
-        connectionText.setPadding(0, dp(12), 0, 0);
-        serverCard.addView(connectionText);
-        LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, -1, 1);
-        left.rightMargin = dp(10);
-        row.addView(serverCard, left);
+        LinearLayout timerSummary = vertical();
+        timerSummary.addView(eyebrow("ACTIVE TIMERS"));
+        timerCountText = text("—", 25, WHITE);
+        timerCountText.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        timerSummary.addView(timerCountText);
+        summary.addView(timerSummary, new LinearLayout.LayoutParams(0, -2, 1));
+        root.addView(summary);
 
-        LinearLayout espCard = card();
-        espCard.addView(text("ESP8266", 12, Color.LTGRAY));
-        espText = text("WAITING…", 20, Color.WHITE);
-        espText.setPadding(0, dp(12), 0, 0);
-        espCard.addView(espText);
-        row.addView(espCard, new LinearLayout.LayoutParams(0, -1, 1));
-
-        LinearLayout counts = new LinearLayout(this);
-        counts.setOrientation(LinearLayout.HORIZONTAL);
-        counts.setPadding(0, dp(16), 0, dp(10));
-
-        devicesText = text("DEVICES  —", 14, Color.WHITE);
-        timersText = text("TIMERS  —", 14, Color.WHITE);
-        counts.addView(devicesText, new LinearLayout.LayoutParams(0, -2, 1));
-        counts.addView(timersText, new LinearLayout.LayoutParams(0, -2, 1));
-        root.addView(counts);
-
-        TextView section = text("YOUR HOME", 12, Color.LTGRAY);
-        section.setPadding(0, dp(8), 0, dp(8));
-        root.addView(section);
+        LinearLayout sectionHeader = horizontal();
+        TextView section = text("Your home", 19, WHITE);
+        section.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        sectionHeader.addView(section, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView live = text("LIVE OVERVIEW", 9, GREEN);
+        live.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        live.setPadding(dp(9), dp(6), dp(9), dp(6));
+        live.setBackground(surface(Color.rgb(25, 43, 24), Color.rgb(55, 85, 39), 20));
+        sectionHeader.addView(live);
+        LinearLayout.LayoutParams sectionParams = new LinearLayout.LayoutParams(-1, -2);
+        sectionParams.bottomMargin = dp(10);
+        root.addView(sectionHeader, sectionParams);
 
         ScrollView scroll = new ScrollView(this);
-        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, 0, 1);
-        LinearLayout listCard = card();
-        deviceListText = text("Waiting for Core V2…", 17, Color.WHITE);
-        listCard.addView(deviceListText);
-        scroll.addView(listCard);
-        root.addView(scroll, scrollParams);
+        scroll.setFillViewport(false);
+        deviceGrid = vertical();
+        deviceGrid.setPadding(0, 0, 0, dp(4));
+        deviceListText = text("Connecting to your home…", 13, MUTED);
+        deviceListText.setPadding(dp(15), dp(18), dp(15), dp(18));
+        deviceListText.setBackground(surface(PANEL, Color.rgb(35, 45, 38), 17));
+        deviceGrid.addView(deviceListText);
+        scroll.addView(deviceGrid);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        TextView footer = text("LOCAL HOME DISPLAY  •  TAP TO WAKE", 10, Color.GRAY);
-        footer.setGravity(Gravity.CENTER);
-        footer.setPadding(0, dp(12), 0, 0);
-        root.addView(footer);
-
+        infoText = text("LOCAL NETWORK  •  AUTO REFRESH 30 SEC", 9, Color.rgb(91, 105, 94));
+        infoText.setGravity(Gravity.CENTER);
+        infoText.setPadding(0, dp(12), 0, 0);
+        root.addView(infoText);
         setContentView(root);
+        updateClock();
+    }
+
+    private View statusCard(String title, String initial, boolean server) {
+        LinearLayout card = vertical();
+        card.setPadding(dp(15), dp(12), dp(15), dp(11));
+        card.setBackground(surface(PANEL, Color.rgb(37, 49, 40), 15));
+        card.addView(eyebrow(title));
+        TextView value = text(initial, 17, WHITE);
+        value.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        value.setPadding(0, dp(8), 0, 0);
+        card.addView(value);
+        if (server) connectionText = value; else espText = value;
+        return card;
     }
 
     private void showSettingsDialog() {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout panel = vertical();
         panel.setPadding(dp(8), dp(4), dp(8), 0);
-
         final EditText urlInput = new EditText(this);
         urlInput.setSingleLine(true);
         urlInput.setHint("http://192.168.100.5:8001");
         urlInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         urlInput.setText(serverUrl);
         panel.addView(urlInput);
-
         final EditText tokenInput = new EditText(this);
         tokenInput.setSingleLine(true);
         tokenInput.setHint("Core Admin API token");
         tokenInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         tokenInput.setText(apiToken);
         panel.addView(tokenInput);
-
         new AlertDialog.Builder(this)
-            .setTitle("Shefo Core V2")
-            .setMessage("Enter the Core URL and Admin API token. The token stays in this app's local preferences.")
+            .setTitle("Shefo Home settings")
+            .setMessage("Core connection details are stored locally on this tablet.")
             .setView(panel)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save", (dialog, which) -> {
@@ -199,34 +247,25 @@ public class HomeActivity extends Activity {
                 while (value.endsWith("/")) value = value.substring(0, value.length() - 1);
                 if (value.length() > 0) serverUrl = value;
                 apiToken = tokenInput.getText().toString().trim();
-                getPreferences(MODE_PRIVATE).edit()
-                    .putString("server", serverUrl)
-                    .putString("api_token", apiToken)
-                    .apply();
+                getPreferences(MODE_PRIVATE).edit().putString("server", serverUrl)
+                    .putString("api_token", apiToken).apply();
                 lastInteraction = System.currentTimeMillis();
                 setAmbient(false);
                 refreshCore();
-            })
-            .show();
+            }).show();
     }
 
-    private static class ApiResult {
-        int code;
-        String body;
-    }
+    private static class ApiResult { int code; String body; }
 
     private ApiResult request(String path, String token) throws Exception {
         HttpURLConnection connection = null;
         try {
-            URL url = new URL(serverUrl + path);
-            connection = (HttpURLConnection) url.openConnection();
+            connection = (HttpURLConnection)new URL(serverUrl + path).openConnection();
             connection.setConnectTimeout(3500);
             connection.setReadTimeout(3500);
             connection.setRequestMethod("GET");
             connection.setUseCaches(false);
-            if (token != null && token.length() > 0) {
-                connection.setRequestProperty("X-API-Token", token);
-            }
+            if (token != null && token.length() > 0) connection.setRequestProperty("X-API-Token", token);
             ApiResult result = new ApiResult();
             result.code = connection.getResponseCode();
             InputStream stream = result.code >= 400 ? connection.getErrorStream() : connection.getInputStream();
@@ -248,148 +287,203 @@ public class HomeActivity extends Activity {
         if (refreshing) return;
         refreshing = true;
         final String token = apiToken;
-        new Thread(new Runnable() {
-            @Override public void run() {
-                try {
-                    ApiResult health = request("/api/health", "");
-                    if (health.code < 200 || health.code >= 300) {
-                        showOffline();
-                        return;
-                    }
-
-                    ApiResult status = request("/api/status", token);
-                    if (status.code == 401 || status.code == 403) {
-                        showAuthRequired();
-                        return;
-                    }
-                    if (status.code < 200 || status.code >= 300) {
-                        showApiError("API ERROR " + status.code);
-                        return;
-                    }
-
-                    JSONObject statusJson = new JSONObject(status.body);
-                    JSONObject esp = statusJson.optJSONObject("esp");
-                    final boolean espOnline = esp != null && isTruthy(esp.opt("online"));
-
-                    ApiResult devices = request("/api/devices", token);
-                    ApiResult timers = request("/api/timers", token);
-                    if (devices.code == 401 || devices.code == 403 ||
-                        timers.code == 401 || timers.code == 403) {
-                        showAuthRequired();
-                        return;
-                    }
-                    if (devices.code < 200 || devices.code >= 300) {
-                        showApiError("DEVICES API ERROR " + devices.code);
-                        return;
-                    }
-                    JSONArray deviceArray = new JSONArray(devices.body);
-                    int timerCount = 0;
-                    if (timers.code >= 200 && timers.code < 300) {
-                        timerCount = new JSONArray(timers.body).length();
-                    }
-
-                    final int deviceCount = deviceArray.length();
-                    final int finalTimerCount = timerCount;
-                    StringBuilder names = new StringBuilder();
-                    if (deviceCount == 0) {
-                        names.append("No devices configured");
-                    } else {
-                        for (int i = 0; i < deviceCount; i++) {
-                            JSONObject device = deviceArray.optJSONObject(i);
-                            if (device == null) continue;
-                            if (names.length() > 0) names.append("\n");
-                            names.append("• ").append(device.optString("name", "Unnamed device"));
-                            String room = device.optString("room", "");
-                            if (room.length() > 0 && !"Unassigned".equalsIgnoreCase(room)) {
-                                names.append("  ·  ").append(room);
-                            }
-                        }
-                    }
-                    final String deviceNames = names.toString();
-
-                    runOnUiThread(new Runnable() {
-                        @Override public void run() {
-                            connectionText.setText("ONLINE");
-                            connectionText.setTextColor(Color.rgb(120, 220, 150));
-                            espText.setText(espOnline ? "ONLINE" : "OFFLINE");
-                            espText.setTextColor(espOnline ? Color.rgb(120, 220, 150) : Color.LTGRAY);
-                            devicesText.setText("DEVICES  " + deviceCount);
-                            timersText.setText("TIMERS  " + finalTimerCount);
-                            deviceListText.setText(deviceNames);
-                            infoText.setText("SHEFO CORE V2  •  " + serverUrl);
-                        }
-                    });
-                } catch (Exception e) {
-                    showOffline();
-                } finally {
-                    refreshing = false;
+        new Thread(() -> {
+            try {
+                ApiResult health = request("/api/health", "");
+                if (health.code < 200 || health.code >= 300) { showOffline(); return; }
+                ApiResult status = request("/api/status", token);
+                if (status.code == 401 || status.code == 403) { showAuthRequired(); return; }
+                if (status.code < 200 || status.code >= 300) { showApiError("API ERROR " + status.code); return; }
+                JSONObject statusJson = new JSONObject(status.body);
+                JSONObject esp = statusJson.optJSONObject("esp");
+                final boolean espOnline = esp != null && isTruthy(esp.opt("online"));
+                ApiResult devices = request("/api/devices", token);
+                ApiResult timers = request("/api/timers", token);
+                if (devices.code == 401 || devices.code == 403 || timers.code == 401 || timers.code == 403) {
+                    showAuthRequired(); return;
                 }
+                if (devices.code < 200 || devices.code >= 300) { showApiError("DEVICES API ERROR " + devices.code); return; }
+                final JSONArray deviceArray = new JSONArray(devices.body);
+                int timerCount = timers.code >= 200 && timers.code < 300 ? new JSONArray(timers.body).length() : 0;
+                final int finalTimerCount = timerCount;
+                runOnUiThread(() -> {
+                    connectionText.setText("●  ONLINE");
+                    connectionText.setTextColor(GREEN);
+                    espText.setText(espOnline ? "●  ONLINE" : "○  OFFLINE");
+                    espText.setTextColor(espOnline ? GREEN : MUTED);
+                    deviceCountText.setText(String.valueOf(deviceArray.length()));
+                    timerCountText.setText(String.valueOf(finalTimerCount));
+                    renderDevices(deviceArray);
+                    infoText.setText("SHEFO CORE V2  •  " + serverUrl);
+                });
+            } catch (Exception e) {
+                showOffline();
+            } finally {
+                refreshing = false;
             }
-        }).start();
+        }, "shefo-core-refresh").start();
+    }
+
+    private void renderDevices(JSONArray devices) {
+        deviceGrid.removeAllViews();
+        if (devices.length() == 0) {
+            TextView empty = text("No devices yet. Add your first device in Shefo Core.", 13, MUTED);
+            empty.setPadding(dp(16), dp(20), dp(16), dp(20));
+            empty.setBackground(surface(PANEL, Color.rgb(35, 45, 38), 17));
+            deviceGrid.addView(empty);
+            return;
+        }
+        LinearLayout row = null;
+        for (int i = 0; i < devices.length(); i++) {
+            JSONObject device = devices.optJSONObject(i);
+            if (device == null) continue;
+            if (i % 2 == 0) {
+                row = horizontal();
+                LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+                if (i > 0) rp.topMargin = dp(10);
+                deviceGrid.addView(row, rp);
+            }
+            View tile = deviceCard(device);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, dp(125), 1);
+            if (i % 2 == 0) tp.rightMargin = dp(5); else tp.leftMargin = dp(5);
+            row.addView(tile, tp);
+        }
+        if (devices.length() % 2 != 0 && row != null) {
+            View spacer = new View(this);
+            row.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
+        }
+    }
+
+    private View deviceCard(JSONObject device) {
+        LinearLayout tile = vertical();
+        tile.setPadding(dp(14), dp(12), dp(14), dp(11));
+        tile.setBackground(surface(PANEL_ALT, Color.rgb(42, 57, 44), 16));
+
+        LinearLayout top = horizontal();
+        TextView icon = text(deviceGlyph(device.optString("icon", "")), 22, GREEN);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(surface(Color.rgb(34, 48, 32), Color.rgb(54, 75, 43), 12));
+        top.addView(icon, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        TextView state = text(deviceState(device), 9, stateColor(device));
+        state.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        state.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        top.addView(state, new LinearLayout.LayoutParams(0, -1, 1));
+        tile.addView(top);
+
+        TextView name = text(device.optString("name", "Unnamed device"), 15, WHITE);
+        name.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        name.setSingleLine(true);
+        name.setPadding(0, dp(10), 0, dp(3));
+        tile.addView(name);
+
+        String room = device.optString("room", "");
+        String relay = device.optString("relay_name", "");
+        String detail = room.length() > 0 && !"Unassigned".equalsIgnoreCase(room) ? room : "No room assigned";
+        if (relay.length() > 0 && !"null".equals(relay)) detail += "  ·  " + relay;
+        TextView sub = text(detail, 10, MUTED);
+        sub.setSingleLine(true);
+        tile.addView(sub);
+        return tile;
+    }
+
+    private String deviceGlyph(String value) {
+        String v = value.toLowerCase(Locale.US);
+        if (v.contains("light") || v.contains("bulb")) return "☼";
+        if (v.contains("fan")) return "✳";
+        if (v.contains("ac") || v.contains("air")) return "❄";
+        if (v.contains("tv") || v.contains("screen")) return "▣";
+        if (v.contains("door") || v.contains("lock")) return "⌑";
+        if (v.contains("sensor")) return "◉";
+        return "⌂";
+    }
+
+    private String deviceState(JSONObject device) {
+        if (!isTruthy(device.opt("relay_enabled"))) return "NOT LINKED";
+        Object reported = device.opt("reported_state");
+        Object desired = device.opt("desired_state");
+        if (reported != null && reported != JSONObject.NULL) return isTruthy(reported) ? "● ON" : "○ OFF";
+        if (desired != null && desired != JSONObject.NULL) return isTruthy(desired) ? "● ON" : "○ OFF";
+        return "READY";
+    }
+
+    private int stateColor(JSONObject device) {
+        String state = deviceState(device);
+        if (state.contains("ON")) return GREEN;
+        if (state.contains("OFF")) return MUTED;
+        return Color.rgb(210, 190, 112);
     }
 
     private boolean isTruthy(Object value) {
-        if (value instanceof Boolean) return ((Boolean) value).booleanValue();
-        if (value instanceof Number) return ((Number) value).intValue() != 0;
-        if (value instanceof String) return "true".equalsIgnoreCase((String) value) || "1".equals(value);
+        if (value instanceof Boolean) return ((Boolean)value).booleanValue();
+        if (value instanceof Number) return ((Number)value).intValue() != 0;
+        if (value instanceof String) {
+            String s = ((String)value).trim();
+            return "true".equalsIgnoreCase(s) || "1".equals(s) || "on".equalsIgnoreCase(s);
+        }
         return false;
     }
 
     private void showOffline() {
-        runOnUiThread(new Runnable() {
-            @Override public void run() {
-                connectionText.setText("OFFLINE");
-                connectionText.setTextColor(Color.rgb(240, 120, 120));
-                espText.setText("UNKNOWN");
-                devicesText.setText("DEVICES  —");
-                timersText.setText("TIMERS  —");
-                deviceListText.setText("Cannot reach Shefo Core V2");
-            }
+        runOnUiThread(() -> {
+            connectionText.setText("●  OFFLINE");
+            connectionText.setTextColor(Color.rgb(255, 112, 105));
+            espText.setText("—  UNKNOWN");
+            espText.setTextColor(MUTED);
+            deviceCountText.setText("—");
+            timerCountText.setText("—");
+            deviceGrid.removeAllViews();
+            TextView message = text("Can't reach Shefo Core V2. Check the local network.", 13, MUTED);
+            message.setPadding(dp(16), dp(20), dp(16), dp(20));
+            message.setBackground(surface(PANEL, Color.rgb(35, 45, 38), 17));
+            deviceGrid.addView(message);
         });
     }
 
     private void showAuthRequired() {
-        runOnUiThread(new Runnable() {
-            @Override public void run() {
-                connectionText.setText("ONLINE");
-                connectionText.setTextColor(Color.rgb(120, 220, 150));
-                espText.setText("AUTH REQUIRED");
-                devicesText.setText("DEVICES  —");
-                timersText.setText("TIMERS  —");
-                deviceListText.setText("Open SETTINGS and enter the Core Admin API token.");
-            }
+        runOnUiThread(() -> {
+            connectionText.setText("●  ONLINE");
+            connectionText.setTextColor(GREEN);
+            espText.setText("TOKEN REQUIRED");
+            espText.setTextColor(Color.rgb(220, 190, 105));
+            deviceCountText.setText("—");
+            timerCountText.setText("—");
+            deviceGrid.removeAllViews();
+            TextView message = text("Open settings and enter the Core Admin API token.", 13, MUTED);
+            message.setPadding(dp(16), dp(20), dp(16), dp(20));
+            message.setBackground(surface(PANEL, Color.rgb(35, 45, 38), 17));
+            deviceGrid.addView(message);
         });
     }
 
     private void showApiError(final String message) {
-        runOnUiThread(new Runnable() {
-            @Override public void run() {
-                connectionText.setText("ONLINE");
-                connectionText.setTextColor(Color.rgb(120, 220, 150));
-                espText.setText("API ERROR");
-                deviceListText.setText(message);
-            }
+        runOnUiThread(() -> {
+            connectionText.setText("●  ONLINE");
+            connectionText.setTextColor(GREEN);
+            espText.setText("API ERROR");
+            espText.setTextColor(Color.rgb(255, 190, 100));
+            deviceGrid.removeAllViews();
+            TextView error = text(message, 13, MUTED);
+            error.setPadding(dp(16), dp(20), dp(16), dp(20));
+            error.setBackground(surface(PANEL, Color.rgb(35, 45, 38), 17));
+            deviceGrid.addView(error);
         });
     }
 
     private void updateClock() {
-        java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault());
-        clockText.setText(fmt.format(new java.util.Date()));
+        Date now = new Date();
+        clockText.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(now));
+        dateText.setText(new SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now));
     }
 
     private void setAmbient(boolean enabled) {
         ambient = enabled;
-        if (enabled) {
-            clockText.setTextColor(Color.rgb(125, 125, 125));
-            infoText.setTextColor(Color.DKGRAY);
-        } else {
-            clockText.setTextColor(Color.WHITE);
-            infoText.setTextColor(Color.LTGRAY);
-        }
+        clockText.setTextColor(enabled ? Color.rgb(100, 111, 103) : WHITE);
+        dateText.setTextColor(enabled ? Color.rgb(68, 78, 70) : MUTED);
+        infoText.setTextColor(enabled ? Color.rgb(48, 58, 50) : Color.rgb(91, 105, 94));
     }
 
-    @Override public boolean dispatchTouchEvent(android.view.MotionEvent event) {
-        if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getAction() == MotionEvent.ACTION_DOWN) {
             lastInteraction = System.currentTimeMillis();
             if (ambient) setAmbient(false);
         }
