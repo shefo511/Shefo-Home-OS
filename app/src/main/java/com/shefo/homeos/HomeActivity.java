@@ -2,6 +2,9 @@ package com.shefo.homeos;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.ProgressDialog;
+import android.content.Intent;
+import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -25,6 +28,8 @@ import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.text.SimpleDateFormat;
@@ -242,6 +247,7 @@ public class HomeActivity extends Activity {
             .setMessage("Core connection details are stored locally on this tablet.")
             .setView(panel)
             .setNegativeButton("Cancel", null)
+            .setNeutralButton("Check for updates", (dialog, which) -> checkForUpdates())
             .setPositiveButton("Save", (dialog, which) -> {
                 String value = urlInput.getText().toString().trim();
                 while (value.endsWith("/")) value = value.substring(0, value.length() - 1);
@@ -253,6 +259,153 @@ public class HomeActivity extends Activity {
                 setAmbient(false);
                 refreshCore();
             }).show();
+    }
+
+
+    private static final String RELEASE_API =
+            "https://api.github.com/repos/shefo511/Shefo-Home-OS/releases/latest";
+
+    private void checkForUpdates() {
+        Toast.makeText(this, "Checking GitHub for updates…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection)new URL(RELEASE_API).openConnection();
+                connection.setConnectTimeout(10000);
+                connection.setReadTimeout(10000);
+                connection.setRequestMethod("GET");
+                connection.setRequestProperty("Accept", "application/vnd.github+json");
+                connection.setRequestProperty("User-Agent", "Shefo-Home-OS");
+                int code = connection.getResponseCode();
+                if (code != 200) throw new Exception("GitHub returned HTTP " + code);
+                StringBuilder body = new StringBuilder();
+                BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), "UTF-8"));
+                String line;
+                while ((line = reader.readLine()) != null) body.append(line);
+                reader.close();
+                JSONObject release = new JSONObject(body.toString());
+                String tag = release.optString("tag_name", "");
+                String remoteVersion = tag.startsWith("v") ? tag.substring(1) : tag;
+                String currentVersion = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                JSONArray assets = release.optJSONArray("assets");
+                String apkUrl = null;
+                if (assets != null) {
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject asset = assets.optJSONObject(i);
+                        if (asset != null && "app-release.apk".equals(asset.optString("name"))) {
+                            apkUrl = asset.optString("browser_download_url", null);
+                            break;
+                        }
+                    }
+                }
+                final String downloadUrl = apkUrl;
+                final String latest = remoteVersion;
+                final String installed = currentVersion;
+                runOnUiThread(() -> {
+                    if (downloadUrl == null || downloadUrl.length() == 0) {
+                        Toast.makeText(this, "Latest release has no APK asset.", Toast.LENGTH_LONG).show();
+                    } else if (isNewerVersion(latest, installed)) {
+                        new AlertDialog.Builder(this)
+                            .setTitle("Shefo update available")
+                            .setMessage("Installed: " + installed + "\nLatest: " + latest + "\n\nDownload and install the update?")
+                            .setNegativeButton("Later", null)
+                            .setPositiveButton("Download", (d, w) -> downloadUpdate(downloadUrl, latest))
+                            .show();
+                    } else {
+                        Toast.makeText(this, "Shefo Home is up to date (" + installed + ").", Toast.LENGTH_LONG).show();
+                    }
+                });
+            } catch (Exception e) {
+                final String message = e.getMessage() == null ? "Update check failed" : e.getMessage();
+                runOnUiThread(() -> Toast.makeText(this, message, Toast.LENGTH_LONG).show());
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }, "shefo-update-check").start();
+    }
+
+    private boolean isNewerVersion(String remote, String current) {
+        try {
+            String[] a = remote.split("\\\\.");
+            String[] b = current.split("\\\\.");
+            int count = Math.max(a.length, b.length);
+            for (int i = 0; i < count; i++) {
+                int av = i < a.length ? Integer.parseInt(a[i].replaceAll("[^0-9].*$", "")) : 0;
+                int bv = i < b.length ? Integer.parseInt(b[i].replaceAll("[^0-9].*$", "")) : 0;
+                if (av > bv) return true;
+                if (av < bv) return false;
+            }
+        } catch (Exception ignored) { }
+        return false;
+    }
+
+    private void downloadUpdate(final String apkUrl, final String version) {
+        final ProgressDialog progress = new ProgressDialog(this);
+        progress.setTitle("Downloading Shefo Home");
+        progress.setMessage("Version " + version);
+        progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+        progress.setIndeterminate(false);
+        progress.setMax(100);
+        progress.setProgress(0);
+        progress.setCancelable(false);
+        progress.show();
+
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            FileOutputStream output = null;
+            try {
+                connection = (HttpURLConnection)new URL(apkUrl).openConnection();
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(20000);
+                connection.setRequestMethod("GET");
+                connection.setRequestProperty("User-Agent", "Shefo-Home-OS");
+                int code = connection.getResponseCode();
+                if (code != 200) throw new Exception("APK download failed (HTTP " + code + ")");
+                int total = connection.getContentLength();
+                File cache = getExternalCacheDir();
+                if (cache == null) cache = getCacheDir();
+                File apk = new File(cache, "shefo-home-update.apk");
+                InputStream input = connection.getInputStream();
+                output = new FileOutputStream(apk);
+                byte[] buffer = new byte[8192];
+                int read;
+                long done = 0;
+                while ((read = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, read);
+                    done += read;
+                    if (total > 0) {
+                        final int percent = (int)(done * 100L / total);
+                        runOnUiThread(() -> progress.setProgress(percent));
+                    }
+                }
+                output.flush();
+                output.close();
+                output = null;
+                input.close();
+                if (apk.length() < 1000000L) throw new Exception("Downloaded APK is too small; update cancelled.");
+                final File downloaded = apk;
+                runOnUiThread(() -> {
+                    progress.dismiss();
+                    try {
+                        Intent install = new Intent(Intent.ACTION_VIEW);
+                        install.setDataAndType(Uri.fromFile(downloaded), "application/vnd.android.package-archive");
+                        install.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(install);
+                    } catch (Exception e) {
+                        Toast.makeText(this, "Can't open Android installer: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                });
+            } catch (Exception e) {
+                final String message = e.getMessage() == null ? "Download failed" : e.getMessage();
+                runOnUiThread(() -> {
+                    progress.dismiss();
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+                });
+            } finally {
+                try { if (output != null) output.close(); } catch (Exception ignored) { }
+                if (connection != null) connection.disconnect();
+            }
+        }, "shefo-update-download").start();
     }
 
     private static class ApiResult { int code; String body; }
