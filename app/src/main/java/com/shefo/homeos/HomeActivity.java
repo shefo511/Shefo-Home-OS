@@ -326,7 +326,7 @@ public class HomeActivity extends Activity {
 
     private boolean isNewerVersion(String remote, String current) {
         try {
-            String[] a = remote.split("\\\\.");
+            String[] a = remote.split("\\.");
             String[] b = current.split("\\\\.");
             int count = Math.max(a.length, b.length);
             for (int i = 0; i < count; i++) {
