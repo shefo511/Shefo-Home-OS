@@ -25,6 +25,9 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import org.conscrypt.Conscrypt;
+import java.security.Security;
+
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -68,6 +71,16 @@ public class HomeActivity extends Activity {
         @Override public Socket createSocket(InetAddress h, int p, InetAddress l, int lp) throws java.io.IOException { return enable(delegate.createSocket(h, p, l, lp)); }
         @Override public Socket createSocket() throws java.io.IOException { return enable(delegate.createSocket()); }
     }
+    private void installModernTlsProvider() {
+        try {
+            if (Security.getProvider("Conscrypt") == null) {
+                Security.insertProviderAt(Conscrypt.newProvider(), 1);
+            }
+        } catch (Exception ignored) {
+            // The normal platform provider remains available as a fallback.
+        }
+    }
+
     private static final String DEFAULT_SERVER = "http://192.168.100.5:8001";
     private static final long REFRESH_MS = 30000L;
     private static final int BG = Color.rgb(8, 12, 11);
