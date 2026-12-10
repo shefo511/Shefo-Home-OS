@@ -11,4 +11,6 @@ A lightweight fullscreen home-control wall display for Samsung Galaxy Tab 4 7.0 
 GitHub Actions builds a debug APK on every push to `main`. Download it from the workflow run's **Artifacts** section.
 
 ## Current milestone
-The first milestone is the installable tablet shell: fullscreen landscape UI, persistent server address setting, and lightweight LAN reachability check. Device controls will be wired only after the Shefo Core V2 API contract is confirmed; no guessed command endpoints are used.
+The tablet shell is connected to Shefo Core V2 on the local network. It checks the public `/api/health` endpoint, authenticates read-only requests using `X-API-Token`, and displays ESP8266 connectivity, device names/count, and timer count. The Core URL and Admin API token are configured locally in the app's Settings screen.
+
+No device toggle or other state-changing commands are sent by this milestone.
