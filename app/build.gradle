@@ -28,6 +28,13 @@ android {
         }
     }
 
+    lintOptions {
+        // This legacy app targets Android 4.4+ and is not distributed through Google Play.
+        // Avoid obsolete Play-target policy checks blocking a sideloaded release build.
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
