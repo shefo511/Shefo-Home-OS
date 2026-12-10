@@ -32,11 +32,42 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.Socket;
+import java.net.InetAddress;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.SSLContext;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
 public class HomeActivity extends Activity {
+    // Android 4.4 supports TLS 1.2, but may not enable it by default.
+    // Keep the platform trust store and hostname verification intact.
+    private static SSLSocketFactory tls12SocketFactory() throws Exception {
+        SSLContext context = SSLContext.getInstance("TLSv1.2");
+        context.init(null, null, null);
+        return new Tls12SocketFactory(context.getSocketFactory());
+    }
+
+    private static class Tls12SocketFactory extends SSLSocketFactory {
+        private final SSLSocketFactory delegate;
+        Tls12SocketFactory(SSLSocketFactory delegate) { this.delegate = delegate; }
+        private Socket enable(Socket socket) {
+            if (socket instanceof SSLSocket) {
+                ((SSLSocket) socket).setEnabledProtocols(new String[] {"TLSv1.2"});
+            }
+            return socket;
+        }
+        @Override public String[] getDefaultCipherSuites() { return delegate.getDefaultCipherSuites(); }
+        @Override public String[] getSupportedCipherSuites() { return delegate.getSupportedCipherSuites(); }
+        @Override public Socket createSocket(Socket s, String h, int p, boolean a) throws java.io.IOException { return enable(delegate.createSocket(s, h, p, a)); }
+        @Override public Socket createSocket(String h, int p) throws java.io.IOException { return enable(delegate.createSocket(h, p)); }
+        @Override public Socket createSocket(String h, int p, InetAddress l, int lp) throws java.io.IOException { return enable(delegate.createSocket(h, p, l, lp)); }
+        @Override public Socket createSocket(InetAddress h, int p) throws java.io.IOException { return enable(delegate.createSocket(h, p)); }
+        @Override public Socket createSocket(InetAddress h, int p, InetAddress l, int lp) throws java.io.IOException { return enable(delegate.createSocket(h, p, l, lp)); }
+        @Override public Socket createSocket() throws java.io.IOException { return enable(delegate.createSocket()); }
+    }
     private static final String DEFAULT_SERVER = "http://192.168.100.5:8001";
     private static final long REFRESH_MS = 30000L;
     private static final int BG = Color.rgb(8, 12, 11);
@@ -271,6 +302,9 @@ public class HomeActivity extends Activity {
             HttpURLConnection connection = null;
             try {
                 connection = (HttpURLConnection)new URL(RELEASE_API).openConnection();
+                if (connection instanceof javax.net.ssl.HttpsURLConnection) {
+                    ((javax.net.ssl.HttpsURLConnection) connection).setSSLSocketFactory(tls12SocketFactory());
+                }
                 connection.setConnectTimeout(10000);
                 connection.setReadTimeout(10000);
                 connection.setRequestMethod("GET");
@@ -355,6 +389,9 @@ public class HomeActivity extends Activity {
             FileOutputStream output = null;
             try {
                 connection = (HttpURLConnection)new URL(apkUrl).openConnection();
+                if (connection instanceof javax.net.ssl.HttpsURLConnection) {
+                    ((javax.net.ssl.HttpsURLConnection) connection).setSSLSocketFactory(tls12SocketFactory());
+                }
                 connection.setConnectTimeout(15000);
                 connection.setReadTimeout(20000);
                 connection.setRequestMethod("GET");
