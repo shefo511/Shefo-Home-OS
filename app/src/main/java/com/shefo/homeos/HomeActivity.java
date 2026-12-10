@@ -94,7 +94,6 @@ public class HomeActivity extends Activity {
     private TextView eyebrow(String value) {
         TextView v = text(value, 10, MUTED);
         v.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        v.setLetterSpacing(0.12f);
         return v;
     }
 
