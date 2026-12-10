@@ -17,8 +17,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Android SDK packages
+      # The setup action defaults to the removed legacy "tools" package.
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Install required SDK components
         run: sdkmanager 'platforms;android-30' 'build-tools;30.0.3'
       # AGP 4.2.2 / Gradle 6.7.1 is the legacy-compatible toolchain for this API 19 app.
