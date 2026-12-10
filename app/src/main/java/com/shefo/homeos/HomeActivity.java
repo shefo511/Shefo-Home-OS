@@ -327,7 +327,7 @@ public class HomeActivity extends Activity {
     private boolean isNewerVersion(String remote, String current) {
         try {
             String[] a = remote.split("\\.");
-            String[] b = current.split("\\\\.");
+            String[] b = current.split("\\.");
             int count = Math.max(a.length, b.length);
             for (int i = 0; i < count; i++) {
                 int av = i < a.length ? Integer.parseInt(a[i].replaceAll("[^0-9].*$", "")) : 0;
