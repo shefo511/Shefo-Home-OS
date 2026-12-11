@@ -45,7 +45,7 @@ public class AudioActivity extends Activity {
         int[] palette=ShefoTheme.colors(this);BG=palette[0];PANEL=palette[1];ALT=palette[2];LINE=palette[4];WHITE=palette[3];MUTED=palette[4];GREEN=palette[5];
         server=getSharedPreferences("HomeActivity",MODE_PRIVATE).getString("server","http://192.168.100.5:8001");
         token=getSharedPreferences("HomeActivity",MODE_PRIVATE).getString("api_token","");
-        build();loadSettingsAndLibrary();handler.post(ticker);
+        build();handler.post(ticker);handler.postDelayed(this::loadSettingsAndLibrary,180);
     }
     private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable surface(int c,int s,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(ShefoTheme.cornerRadius(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0),r)));if(s!=Color.TRANSPARENT)d.setStroke(dp(1),s);return d;}
@@ -117,7 +117,7 @@ public class AudioActivity extends Activity {
             LinearLayout names=col();TextView name=text(o.optString("title",o.optString("name")),13,WHITE);name.setMaxLines(1);names.addView(name);String artist=o.optString("artist","");if(artist.length()>0)names.addView(text(artist,10,MUTED));item.addView(names,new LinearLayout.LayoutParams(0,-2,1));item.addView(text("PLAY  ›",9,GREEN));item.setOnClickListener(v->playIndex(n));}
     }
     private void showTrack(int i){JSONObject o=tracks.optJSONObject(i);if(o==null)return;nowPlaying.setText(o.optString("title",o.optString("name")));artistText.setText(o.optString("artist",o.optString("album","SERVER MUSIC LIBRARY")));duration.setText(timeText(o.optInt("duration",0)*1000));loadArtwork(trackPath(i));}
-    private void loadArtwork(String path){new Thread(()->{try{String url=server+"/api/audio/art?path="+URLEncoder.encode(path,"UTF-8");HttpURLConnection c=connection(url);InputStream in=c.getInputStream();final android.graphics.Bitmap bm=BitmapFactory.decodeStream(in);in.close();c.disconnect();runOnUiThread(()->{if(bm!=null)artwork.setImageBitmap(bm);});}catch(Exception ignored){runOnUiThread(()->artwork.setImageResource(android.R.drawable.ic_media_play));}},"shefo-artwork").start();}
+    private void loadArtwork(String path){MusicArtwork.load(this,server,token,path,artwork,android.R.drawable.ic_media_play);}
     private String trackPath(int i){return tracks.optJSONObject(i).optString("path");}
     private void playIndex(int i){if(i<0||i>=tracks.length())return;current=i;showTrack(i);JSONObject o=tracks.optJSONObject(i);Intent intent=new Intent(this,AudioService.class);intent.setAction(AudioService.ACTION_PLAY);intent.putExtra("path",trackPath(i));intent.putExtra("name",o.optString("title",o.optString("name")));intent.putExtra("artist",o.optString("artist",""));intent.putExtra("duration",o.optLong("duration",0)*1000L);intent.putExtra("output",output);intent.putExtra("server",server);intent.putExtra("token",token);startService(intent);playPause.setText("PAUSE");}
     private void playIndexAtCurrentPosition(int index,String selectedOutput){
