@@ -417,7 +417,9 @@ def register_audio_routes(app, admin_auth, base):
         if data.output != "server":
             stop_player()
             stop_alarm_player()
-        write_settings({"output": data.output})
+        settings = read_settings()
+        settings["output"] = data.output
+        write_settings(settings)
         return {"ok": True, "output": data.output}
 
     def stop_alarm_player():
