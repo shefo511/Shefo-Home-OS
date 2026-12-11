@@ -6,6 +6,9 @@ import shutil
 import socket
 import subprocess
 import time
+import hashlib
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -62,16 +65,16 @@ def register_audio_routes(app, admin_auth, base):
             raise HTTPException(415, "Unsupported audio file")
         return candidate
 
-    def mixer_read(control="Master"):
+    def mixer_read(control="Master", card=0):
         try:
-            result = subprocess.run(["amixer", "get", control], capture_output=True, text=True, timeout=3, check=True)
+            result = subprocess.run(["amixer", "-c", str(card), "get", control], capture_output=True, text=True, timeout=3, check=True)
             values = re.findall(r"\[(\d{1,3})%\]", result.stdout)
             if values: return int(values[-1]), result.stdout.strip()
         except Exception: pass
         return None, ""
 
     def current_volume():
-        value, _ = mixer_read("Master")
+        value, _ = mixer_read("Master", 0)
         return value if value is not None else 0
 
     def mpv_command(command, request_id=1):
@@ -167,7 +170,35 @@ def register_audio_routes(app, admin_auth, base):
                           track.parent / "folder.jpg", track.parent / "folder.png"):
             if candidate.is_file():
                 return FileResponse(str(candidate))
-        raise HTTPException(404, "No embedded or folder artwork")
+        try:
+            from mutagen import File as MutagenFile
+            media = MutagenFile(str(track), easy=True)
+            title = (media.get("title") or [track.stem])[0] if media else track.stem
+            artist = (media.get("artist") or [""])[0] if media else ""
+            term = " ".join(x for x in (artist, title) if x).strip()
+            if term:
+                cache_dir = Path(base) / "data" / "artwork_cache"
+                cache_dir.mkdir(parents=True, exist_ok=True)
+                cache_file = cache_dir / (hashlib.sha256(str(track).encode("utf-8")).hexdigest() + ".jpg")
+                if cache_file.is_file() and cache_file.stat().st_size > 1024:
+                    return FileResponse(str(cache_file), media_type="image/jpeg")
+                search_url = "https://itunes.apple.com/search?" + urllib.parse.urlencode({"term": term, "entity": "song", "limit": 1})
+                request = urllib.request.Request(search_url, headers={"User-Agent": "ShefoHomeOS/1.0"})
+                with urllib.request.urlopen(request, timeout=5) as response:
+                    search = json.loads(response.read(512 * 1024).decode("utf-8"))
+                results = search.get("results") or []
+                if results:
+                    art_url = results[0].get("artworkUrl100", "").replace("100x100bb", "600x600bb")
+                    if art_url:
+                        image_request = urllib.request.Request(art_url, headers={"User-Agent": "ShefoHomeOS/1.0"})
+                        with urllib.request.urlopen(image_request, timeout=6) as response:
+                            image_data = response.read(5 * 1024 * 1024)
+                        if len(image_data) > 1024:
+                            cache_file.write_bytes(image_data)
+                            return FileResponse(str(cache_file), media_type="image/jpeg")
+        except Exception:
+            pass
+        raise HTTPException(404, "No embedded, folder or online artwork found")
 
     @router.get("/api/audio/stream", dependencies=[Depends(admin_auth)])
     def audio_stream(path: str):
@@ -208,8 +239,8 @@ def register_audio_routes(app, admin_auth, base):
     @router.post("/api/audio/volume", dependencies=[Depends(admin_auth)])
     def set_audio_volume(data: VolumeRequest):
         try:
-            subprocess.run(["amixer", "sset", "Master", str(data.volume) + "%"], capture_output=True, text=True, timeout=4, check=True)
-            actual, raw = mixer_read("Master")
+            subprocess.run(["amixer", "-c", "0", "sset", "Master", str(data.volume) + "%"], capture_output=True, text=True, timeout=4, check=True)
+            actual, raw = mixer_read("Master", 0)
             if actual is None: raise HTTPException(500, "Master mixer control is not readable")
             if abs(actual-data.volume)>2: raise HTTPException(409, "ALSA did not apply requested level; read-back is "+str(actual)+"%")
         except FileNotFoundError: raise HTTPException(503, "amixer is not installed")
