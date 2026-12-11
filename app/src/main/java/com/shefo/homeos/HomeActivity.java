@@ -1078,7 +1078,8 @@ public class HomeActivity extends Activity {
 
     @Override protected void onPause(){handler.removeCallbacks(refreshRunnable);handler.removeCallbacks(homeAudioTicker);handler.removeCallbacks(idleRunnable);super.onPause();}
     @Override protected void onResume() {
-        super.onResume();ambient=false;handler.removeCallbacks(refreshRunnable);handler.removeCallbacks(homeAudioTicker);handler.post(refreshRunnable);handler.post(homeAudioTicker);handler.removeCallbacks(idleRunnable);handler.postDelayed(idleRunnable,180000L);
+        super.onResume();
+        try{String cached=getSharedPreferences("shefo_music_cache",MODE_PRIVATE).getString("items","");if(cached.length()>2){homeLibrary=new JSONArray(cached);homeLibraryLoaded=true;}}catch(Exception ignored){}ambient=false;handler.removeCallbacks(refreshRunnable);handler.removeCallbacks(homeAudioTicker);handler.post(refreshRunnable);handler.post(homeAudioTicker);handler.removeCallbacks(idleRunnable);handler.postDelayed(idleRunnable,180000L);
         if (homeVolumeSlider != null) refreshMasterVolume();
         if (weatherCityText != null) { lastWeatherRefresh = 0; refreshWeather(); }
         if (homeTrackName != null) refreshHomeAudio();
