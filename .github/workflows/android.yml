@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: shefo-home-os-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,7 +23,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Validate server audio backend
-        run: python3 -m py_compile server/audio.py
+        run: |
+          python3 -m py_compile server/audio.py
+          bash -n server/update-audio-features.sh
 
       - name: Set up JDK 17 for Android SDK manager
         uses: actions/setup-java@v4
