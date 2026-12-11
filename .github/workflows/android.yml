@@ -2,7 +2,9 @@ name: Android APK
 
 on:
   push:
-    branches: [ main, feature/theme-gallery-apple-home, feature/apple-typography-noto-arabic ]
+    branches: [ main, feature/theme-gallery-apple-home, feature/apple-typography-noto-arabic, feature/music-performance-sound-system-polish ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
