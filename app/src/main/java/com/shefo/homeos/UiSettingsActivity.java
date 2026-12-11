@@ -3,7 +3,7 @@ import android.app.Activity;import android.app.AlertDialog;import android.conten
 public class UiSettingsActivity extends Activity{
  private static final int PICK_IMAGE=41;private static int BG=0xFF080C0B,PANEL=0xE8131916,ACCENT=0xFFAEFF4B,WHITE=0xFFEFF5EF,MUTED=0xFF8B978E;
  private EditText city;private CheckBox blur,twelveHour;private SeekBar blurAmount;private int theme=0;private android.content.SharedPreferences prefs;private LinearLayout paletteGrid;private TextView selectedTheme;
- @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);prefs=getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE);theme=prefs.getInt("theme",prefs.getBoolean("light_theme",false)?2:0);applyThemeColors();build();}
+ @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);prefs=getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE);if(!prefs.getBoolean("blur_scale_100",false)){int oldBlur=prefs.getInt("blur_radius",12);prefs.edit().putInt("blur_radius",Math.max(0,Math.min(100,oldBlur*100/24))).putBoolean("blur_scale_100",true).apply();}theme=prefs.getInt("theme",prefs.getBoolean("light_theme",false)?2:0);applyThemeColors();build();}
  private void applyThemeColors(){int[] c=ShefoTheme.palette(theme);BG=c[0];PANEL=c[1];WHITE=c[3];MUTED=c[4];ACCENT=c[5];}
  private int dp(int n){return(int)(n*getResources().getDisplayMetrics().density+0.5f);}
  private GradientDrawable shape(int c,int s,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(r));if(s!=Color.TRANSPARENT)d.setStroke(dp(1),s);return d;}
