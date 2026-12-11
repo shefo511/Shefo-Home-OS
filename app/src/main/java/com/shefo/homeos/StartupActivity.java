@@ -30,9 +30,10 @@ public class StartupActivity extends Activity {
         android.content.SharedPreferences p=getSharedPreferences("HomeActivity",MODE_PRIVATE);
         server=p.getString("server","http://192.168.100.5:8001");token=p.getString("api_token","");
         build();
-        if(token.length()==0){handler.postDelayed(this::openHome,900);return;}
-        handler.postDelayed(this::openHome,60000);
-        new Thread(()->loadLibrary(),"shefo-startup-library").start();
+        // Never hold the launcher behind a network scan. The home UI opens first;
+        // library warming continues silently and updates the local cache in background.
+        handler.postDelayed(this::openHome,220);
+        if(token.length()>0)new Thread(()->loadLibrary(),"shefo-startup-library").start();
     }
     private void build(){
         LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setGravity(Gravity.CENTER);root.setPadding(dp(32),dp(20),dp(32),dp(20));
@@ -52,8 +53,8 @@ public class StartupActivity extends Activity {
             BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));StringBuilder body=new StringBuilder();String line;while((line=reader.readLine())!=null)body.append(line);reader.close();
             JSONArray items=new JSONArray(body.toString());
             getSharedPreferences("shefo_music_cache",MODE_PRIVATE).edit().putString("items",items.toString()).putLong("updated",System.currentTimeMillis()).apply();
-            runOnUiThread(()->{if(status!=null)status.setText(items.length()+" TRACKS READY");handler.postDelayed(this::openHome,350);});
-        }catch(Exception e){runOnUiThread(()->{if(status!=null)status.setText("SERVER OFFLINE · OPENING HOME");handler.postDelayed(this::openHome,900);});}
+            // Cache warmed. HomeActivity reads this immediately on its first frame.
+        }catch(Exception e){ /* Offline is not a reason to delay the local home screen. */ }
         finally{if(c!=null)c.disconnect();}
     }
     private void openHome(){if(launched||isFinishing())return;launched=true;startActivity(new android.content.Intent(this,HomeActivity.class));finish();}
