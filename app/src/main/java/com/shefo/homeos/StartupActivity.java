@@ -37,11 +37,11 @@ public class StartupActivity extends Activity {
     private void build(){
         LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setGravity(Gravity.CENTER);root.setPadding(dp(32),dp(20),dp(32),dp(20));
         GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(8,14,12),Color.rgb(17,28,22),Color.rgb(7,11,10)});root.setBackground(bg);
-        TextView logo=new TextView(this);logo.setText("shefo");logo.setTextSize(48);logo.setTextColor(Color.rgb(239,245,239));logo.setTypeface(Typeface.DEFAULT,Typeface.BOLD);logo.setGravity(Gravity.CENTER);root.addView(logo);
-        TextView sub=new TextView(this);sub.setText("HOME  /  LOCAL DISPLAY");sub.setTextSize(10);sub.setTextColor(Color.rgb(139,151,142));sub.setGravity(Gravity.CENTER);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.topMargin=dp(8);root.addView(sub,sp);
+        TextView logo=new TextView(this);logo.setTypeface(ShefoTypography.get(this,Typeface.NORMAL));logo.setText("shefo");logo.setTextSize(48);logo.setTextColor(Color.rgb(239,245,239));logo.setTypeface(ShefoTypography.get(this, Typeface.BOLD));logo.setGravity(Gravity.CENTER);root.addView(logo);
+        TextView sub=new TextView(this);sub.setTypeface(ShefoTypography.get(this,Typeface.NORMAL));sub.setText("HOME  /  LOCAL DISPLAY");sub.setTextSize(10);sub.setTextColor(Color.rgb(139,151,142));sub.setGravity(Gravity.CENTER);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.topMargin=dp(8);root.addView(sub,sp);
         ProgressBar progress=new ProgressBar(this);progress.setIndeterminate(true);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(dp(38),dp(38));pp.topMargin=dp(42);root.addView(progress,pp);
-        status=new TextView(this);status.setText("Preparing your home…");status.setTextSize(12);status.setTextColor(Color.rgb(174,255,75));status.setGravity(Gravity.CENTER);LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.topMargin=dp(18);root.addView(status,tp);
-        TextView footer=new TextView(this);footer.setText("CONNECTING TO SHEFO CORE");footer.setTextSize(9);footer.setTextColor(Color.rgb(91,105,94));footer.setGravity(Gravity.CENTER);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.topMargin=dp(52);root.addView(footer,fp);
+        status=new TextView(this);status.setTypeface(ShefoTypography.get(this,Typeface.NORMAL));status.setText("Preparing your home…");status.setTextSize(12);status.setTextColor(Color.rgb(174,255,75));status.setGravity(Gravity.CENTER);LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.topMargin=dp(18);root.addView(status,tp);
+        TextView footer=new TextView(this);footer.setTypeface(ShefoTypography.get(this,Typeface.NORMAL));footer.setText("CONNECTING TO SHEFO CORE");footer.setTextSize(9);footer.setTextColor(Color.rgb(91,105,94));footer.setGravity(Gravity.CENTER);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.topMargin=dp(52);root.addView(footer,fp);
         setContentView(root);
     }
     private void loadLibrary(){
