@@ -20,7 +20,7 @@ import java.net.*;
 import java.util.*;
 
 public class AudioActivity extends Activity {
-    private static final int BG=Color.rgb(8,12,11), PANEL=Color.argb(224,19,25,22),
+    private static int BG=Color.rgb(8,12,11), PANEL=Color.argb(224,19,25,22),
             ALT=Color.argb(224,24,32,27), LINE=Color.rgb(43,57,46),
             WHITE=Color.rgb(239,245,239), MUTED=Color.rgb(139,151,142);
     private static int GREEN=Color.rgb(174,255,75);
@@ -40,7 +40,7 @@ public class AudioActivity extends Activity {
         super.onCreate(b);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        GREEN=getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("accent",Color.rgb(174,255,75));
+        int[] palette=ShefoTheme.colors(this);BG=palette[0];PANEL=palette[1];ALT=palette[2];LINE=palette[4];WHITE=palette[3];MUTED=palette[4];GREEN=palette[5];
         server=getSharedPreferences("HomeActivity",MODE_PRIVATE).getString("server","http://192.168.100.5:8001");
         token=getSharedPreferences("HomeActivity",MODE_PRIVATE).getString("api_token","");
         build();loadSettingsAndLibrary();handler.post(ticker);
