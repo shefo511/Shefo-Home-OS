@@ -24,7 +24,7 @@ import java.util.Collections;
 public class AudioService extends Service {
     public static final String PREFS="shefo_audio_state";
     public static final String ACTION_PLAY="play", ACTION_PAUSE="pause", ACTION_RESUME="resume",
-            ACTION_SEEK="seek", ACTION_STOP="stop", ACTION_PRELOAD="preload";
+            ACTION_SEEK="seek", ACTION_STOP="stop", ACTION_PRELOAD="preload", ACTION_SET_OUTPUT="set_output";
     private static final int NOTIFICATION_ID=731;
     private final IBinder binder=new LocalBinder();
     private MediaPlayer player, preloadedPlayer;
@@ -35,6 +35,7 @@ public class AudioService extends Service {
     private int savedPosition=0;
     private volatile long seekOverrideUntil=0;
     private boolean polling=false;
+    private volatile boolean serverPlayerReady=false;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Runnable ticker=new Runnable(){public void run(){publishState();handler.postDelayed(this,1000);}};
 
@@ -67,7 +68,8 @@ public class AudioService extends Service {
             releasePlayer();
             save("loading",true);save("error","");
             if("server".equals(output))serverPlay();else tabletPlay();
-        }else if(ACTION_PAUSE.equals(action))pause();
+        }else if(ACTION_SET_OUTPUT.equals(action)){String next=intent.getStringExtra("output");if(next!=null){output=next;saveOutput(next);if("server".equals(next)){releasePlayer();releasePreload();serverPlayerReady=false;}else if("server".equals(getSharedPreferences(PREFS,MODE_PRIVATE).getString("output","tablet"))){serverPlayerReady=false;}}}
+        else if(ACTION_PAUSE.equals(action))pause();
         else if(ACTION_RESUME.equals(action))resume();
         else if(ACTION_SEEK.equals(action))seek(intent.getIntExtra("position",0));
         else if(ACTION_STOP.equals(action))stopPlayback();
@@ -122,10 +124,10 @@ public class AudioService extends Service {
     private void serverPlay(){
         releasePreload();releasePlayer();
         new Thread(()->{try{
-            JSONObject b=new JSONObject();b.put("path",path);request("POST","/api/audio/play",b);
+            JSONObject b=new JSONObject();b.put("path",path);b.put("position",Math.max(0,savedPosition)/1000.0);request("POST","/api/audio/play",b);serverPlayerReady=true;
             save("path",path);save("name",name);save("artist",artist);save("output","server");saveOutput("server");save("duration",declaredDuration);save("playing",true);save("loading",false);save("error","");
             startForeground(NOTIFICATION_ID,notification());handler.removeCallbacks(ticker);handler.post(ticker);
-        }catch(Exception e){save("error",e.getMessage());save("loading",false);save("playing",false);}},"shefo-server-play").start();
+        }catch(Exception e){serverPlayerReady=false;save("error",e.getMessage());save("loading",false);save("playing",false);}},"shefo-server-play").start();
     }
 
     private void pause(){
@@ -133,7 +135,7 @@ public class AudioService extends Service {
         else if(player!=null&&player.isPlaying()){player.pause();publishState();}
     }
     private void resume(){
-        if("server".equals(output)){new Thread(()->{try{request("POST","/api/audio/resume",new JSONObject());save("playing",true);}catch(Exception e){save("error",e.getMessage());}}).start();}
+        if("server".equals(output)){if(serverPlayerReady){new Thread(()->{try{request("POST","/api/audio/resume",new JSONObject());save("playing",true);}catch(Exception e){save("error",e.getMessage());}}).start();}else{try{savedPosition=Integer.parseInt(getSharedPreferences(PREFS,MODE_PRIVATE).getString("position","0"));}catch(Exception ignored){}serverPlay();}}
         else if(player!=null){player.start();publishState();}
         else if(path!=null&&path.length()>0){tabletPlay();}
     }
@@ -142,7 +144,7 @@ public class AudioService extends Service {
         if("server".equals(output)){new Thread(()->{try{JSONObject b=new JSONObject();b.put("position",position/1000.0);request("POST","/api/audio/seek",b);save("position",savedPosition);}catch(Exception e){save("error",e.getMessage());}}).start();}
         else if(player!=null)try{player.seekTo(position);}catch(Exception ignored){}
     }
-    private void stopPlayback(){if("server".equals(output)){new Thread(()->{try{request("POST","/api/audio/stop",new JSONObject());}catch(Exception ignored){}},"shefo-stop-server-audio").start();}releasePlayer();releasePreload();save("playing",false);save("position",0);handler.removeCallbacks(ticker);stopForeground(true);stopSelf();}
+    private void stopPlayback(){serverPlayerReady=false;if("server".equals(output)){new Thread(()->{try{request("POST","/api/audio/stop",new JSONObject());}catch(Exception ignored){}},"shefo-stop-server-audio").start();}releasePlayer();releasePreload();save("playing",false);save("position",0);handler.removeCallbacks(ticker);stopForeground(true);stopSelf();}
     private void publishState(){
         try {
             if(player!=null){save("position",player.getCurrentPosition());save("duration",player.getDuration());save("playing",player.isPlaying());save("loading",false);}
