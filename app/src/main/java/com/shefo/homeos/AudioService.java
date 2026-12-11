@@ -59,10 +59,12 @@ public class AudioService extends Service {
         else if(ACTION_PLAY.equals(action)){
             path=intent.getStringExtra("path");name=intent.getStringExtra("name");
             savedPosition=0;save("position",0);
-            output=intent.getStringExtra("output");if(output==null)output="tablet";
+            output=intent.getStringExtra("output");if(output==null)output=getSharedPreferences("shefo_audio_routing",MODE_PRIVATE).getString("output","tablet");saveOutput(output);
             artist=intent.getStringExtra("artist");if(artist==null)artist="";
             declaredDuration=intent.getLongExtra("duration",0);
             server=intent.getStringExtra("server");token=intent.getStringExtra("token");
+            releasePreload();releasePlayer();
+            save("loading",true);save("error","");
             if("server".equals(output))serverPlay();else tabletPlay();
         }else if(ACTION_PAUSE.equals(action))pause();
         else if(ACTION_RESUME.equals(action))resume();
@@ -111,7 +113,7 @@ public class AudioService extends Service {
                 player.setOnPreparedListener(mp->{if(savedPosition>0)try{mp.seekTo(savedPosition);}catch(Exception ignored){}attachPlaybackListeners(mp);mp.start();savedPosition=0;startForeground(NOTIFICATION_ID,notification());publishState();});
                 player.prepareAsync();
             }
-            save("path",path);save("name",name);save("artist",artist);save("output",output);save("duration",declaredDuration);
+            save("path",path);save("name",name);save("artist",artist);save("output",output);saveOutput(output);save("duration",declaredDuration);
             handler.removeCallbacks(ticker);handler.post(ticker);
         }catch(Exception e){save("error",e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());save("loading",false);save("playing",false);stopForeground(true);releasePlayer();releasePreload();}
     }
@@ -119,7 +121,7 @@ public class AudioService extends Service {
     private void serverPlay(){
         new Thread(()->{try{
             JSONObject b=new JSONObject();b.put("path",path);request("POST","/api/audio/play",b);
-            save("path",path);save("name",name);save("artist",artist);save("output","server");save("duration",declaredDuration);save("playing",true);
+            save("path",path);save("name",name);save("artist",artist);save("output","server");saveOutput("server");save("duration",declaredDuration);save("playing",true);
             startForeground(NOTIFICATION_ID,notification());handler.removeCallbacks(ticker);handler.post(ticker);
         }catch(Exception e){save("error",e.getMessage());}},"shefo-server-play").start();
     }
@@ -137,7 +139,7 @@ public class AudioService extends Service {
         if("server".equals(output)){new Thread(()->{try{JSONObject b=new JSONObject();b.put("position",position/1000.0);request("POST","/api/audio/seek",b);}catch(Exception e){save("error",e.getMessage());}}).start();}
         else if(player!=null)try{player.seekTo(position);}catch(Exception ignored){}
     }
-    private void stopPlayback(){releasePlayer();save("playing",false);save("position",0);handler.removeCallbacks(ticker);stopForeground(true);stopSelf();}
+    private void stopPlayback(){if("server".equals(output)){new Thread(()->{try{request("POST","/api/audio/stop",new JSONObject());}catch(Exception ignored){}},"shefo-stop-server-audio").start();}releasePlayer();releasePreload();save("playing",false);save("position",0);handler.removeCallbacks(ticker);stopForeground(true);stopSelf();}
     private void publishState(){
         try {
             if(player!=null){save("position",player.getCurrentPosition());save("duration",player.getDuration());save("playing",player.isPlaying());save("loading",false);}
@@ -164,6 +166,7 @@ public class AudioService extends Service {
                 PendingIntent.getService(this,2,new Intent(this,AudioService.class).setAction(ACTION_PAUSE),PendingIntent.FLAG_UPDATE_CURRENT));
         return b.build();
     }
+    private void saveOutput(String value){getSharedPreferences("shefo_audio_routing",MODE_PRIVATE).edit().putString("output",value).apply();save("output",value);}
     private void save(String key,Object value){getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString(key,String.valueOf(value)).apply();}
     private void releasePlayer(){if(player!=null){try{player.stop();}catch(Exception ignored){}player.release();player=null;}}
     private void request(String method,String path,JSONObject body)throws Exception{
