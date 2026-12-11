@@ -30,6 +30,7 @@ class VolumeRequest(BaseModel):
 
 class PlayRequest(BaseModel):
     path: str
+    position: float = Field(default=0, ge=0)
 
 
 class SeekRequest(BaseModel):
@@ -460,7 +461,7 @@ def register_audio_routes(app, admin_auth, base):
             player["process"] = subprocess.Popen(
                 ["mpv", "--no-video", "--no-terminal", "--ao=alsa",
                  "--audio-device=alsa/default", "--input-ipc-server=" + ipc_socket,
-                 str(track)],
+                 "--start=" + str(data.position), str(track)],
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL, start_new_session=True)
         except OSError as exc:
