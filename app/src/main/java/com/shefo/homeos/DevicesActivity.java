@@ -17,12 +17,13 @@ import java.io.OutputStream;
 import java.io.InputStream;
 
 public class DevicesActivity extends Activity {
-    private static final int BG=Color.rgb(8,12,11), PANEL=Color.rgb(19,25,22),
-            ALT=Color.rgb(24,32,27), GREEN=Color.rgb(174,255,75),
-            WHITE=Color.rgb(239,245,239), MUTED=Color.rgb(139,151,142);
+    private static final int BG=Color.rgb(8,12,11), PANEL=Color.argb(224,19,25,22),
+            ALT=Color.argb(224,24,32,27), WHITE=Color.rgb(239,245,239), MUTED=Color.rgb(139,151,142);
+    private static int GREEN=Color.rgb(174,255,75);
     private String server,token;
     private LinearLayout list;
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        GREEN=getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("accent",Color.rgb(174,255,75));
         server=getSharedPreferences("HomeActivity",MODE_PRIVATE).getString("server","http://192.168.100.5:8001");
         token=getSharedPreferences("HomeActivity",MODE_PRIVATE).getString("api_token","");
         build();load();}
@@ -32,7 +33,8 @@ public class DevicesActivity extends Activity {
     private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
     private LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private void build(){
-        LinearLayout root=col();root.setPadding(dp(22),dp(14),dp(22),dp(12));root.setBackgroundColor(BG);
+        LinearLayout root=col();root.setPadding(dp(22),dp(14),dp(22),dp(12));java.io.File wallpaper=new java.io.File(getFilesDir(),"shefo-wallpaper.jpg");
+        if(wallpaper.isFile()){android.graphics.Bitmap bm=android.graphics.BitmapFactory.decodeFile(wallpaper.getAbsolutePath());if(bm!=null){android.graphics.drawable.BitmapDrawable d=new android.graphics.drawable.BitmapDrawable(getResources(),bm);d.setAlpha(118);root.setBackground(d);}else root.setBackgroundColor(BG);}else root.setBackgroundColor(BG);
         LinearLayout header=row();TextView back=text("‹",35,GREEN);back.setGravity(Gravity.CENTER);header.addView(back,new LinearLayout.LayoutParams(dp(42),dp(46)));back.setOnClickListener(v->finish());
         LinearLayout title=col();TextView h=text("Devices",25,WHITE);h.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.addView(h);TextView sub=text("SHEFO  /  HOME CONTROL",10,MUTED);title.addView(sub);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         TextView refresh=text("↻",25,GREEN);refresh.setGravity(Gravity.CENTER);header.addView(refresh,new LinearLayout.LayoutParams(dp(44),dp(44)));refresh.setOnClickListener(v->load());root.addView(header);
