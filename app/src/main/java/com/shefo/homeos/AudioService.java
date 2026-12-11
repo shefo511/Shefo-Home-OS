@@ -70,15 +70,15 @@ public class AudioService extends Service {
 
     private void tabletPlay(){
         try{
-            releasePlayer();player=new MediaPlayer();player.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
+            releasePlayer();startForeground(NOTIFICATION_ID,notification());save("loading",true);save("playing",false);save("error","");player=new MediaPlayer();player.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
             String url=server+"/api/audio/stream?path="+URLEncoder.encode(path,"UTF-8");
             player.setDataSource(this,Uri.parse(url),Collections.singletonMap("X-API-Token",token));
             player.setOnPreparedListener(mp->{if(savedPosition>0)try{mp.seekTo(savedPosition);}catch(Exception ignored){}mp.start();savedPosition=0;startForeground(NOTIFICATION_ID,notification());publishState();});
-            player.setOnCompletionListener(mp->{save("position",0);save("playing",false);stopForeground(true);stopSelf();});
-            player.setOnErrorListener((mp,w,e)->{save("playing",false);return true;});
-            player.prepareAsync();save("loading",true);save("path",path);save("name",name);save("artist",artist);save("output",output);save("duration",0);
+            player.setOnCompletionListener(mp->{save("position",0);save("playing",false);save("loading",false);handler.removeCallbacks(ticker);stopForeground(true);stopSelf();});
+            player.setOnErrorListener((mp,w,e)->{save("playing",false);save("loading",false);save("error","MediaPlayer error "+w+"/"+e);stopForeground(true);return true;});
+            player.prepareAsync();save("path",path);save("name",name);save("artist",artist);save("output",output);save("duration",declaredDuration);
             handler.removeCallbacks(ticker);handler.post(ticker);
-        }catch(Exception e){save("error",e.getMessage());}
+        }catch(Exception e){save("error",e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());save("loading",false);save("playing",false);stopForeground(true);releasePlayer();}
     }
 
     private void serverPlay(){
