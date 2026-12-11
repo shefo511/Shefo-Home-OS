@@ -76,7 +76,7 @@ public class AudioActivity extends Activity {
         progress.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onProgressChanged(SeekBar s,int p,boolean user){if(user&&dragging)elapsed.setText(timeText((int)(p*durationMs()/1000)));}
             public void onStartTrackingTouch(SeekBar s){dragging=true;}
-            public void onStopTrackingTouch(SeekBar s){int pos=(int)(durationMs()*s.getProgress()/1000f);dragging=false;seekPendingUntil=System.currentTimeMillis()+1800L;elapsed.setText(timeText(pos));getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).edit().putString("position",String.valueOf(pos)).apply();Intent i=new Intent(AudioActivity.this,AudioService.class);i.setAction(AudioService.ACTION_SEEK);i.putExtra("position",pos);startService(i);}
+            public void onStopTrackingTouch(SeekBar s){int pos=(int)(durationMs()*s.getProgress()/1000f);dragging=false;seekPendingUntil=System.currentTimeMillis()+3500L;elapsed.setText(timeText(pos));getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).edit().putString("position",String.valueOf(pos)).apply();Intent i=new Intent(AudioActivity.this,AudioService.class);i.setAction(AudioService.ACTION_SEEK);i.putExtra("position",pos);startService(i);}
         });
         LinearLayout controls=row();controls.setGravity(Gravity.CENTER);controls.setPadding(0,dp(4),0,dp(7));
         TextView prev=button("PREV"),next=button("NEXT");playPause=button("PLAY");
