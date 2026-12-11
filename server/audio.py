@@ -65,16 +65,34 @@ def register_audio_routes(app, admin_auth, base):
             raise HTTPException(415, "Unsupported audio file")
         return candidate
 
-    def mixer_read(control="Master", card=0):
+    def mixer_controls():
         try:
-            result = subprocess.run(["amixer", "-c", str(card), "get", control], capture_output=True, text=True, timeout=3, check=True)
+            result = subprocess.run(["amixer", "scontrols"], capture_output=True, text=True, timeout=3, check=True)
+            names = re.findall(r"Simple mixer control '([^']+)'", result.stdout)
+            return names
+        except Exception:
+            return []
+
+    def active_mixer_control():
+        names = mixer_controls()
+        for candidate in ("Master", "Speaker", "Headphone", "PCM", "Front", "Digital", "Line"):
+            if candidate in names:
+                return candidate
+        return names[0] if names else "Master"
+
+    def mixer_read(control=None):
+        selected = control or active_mixer_control()
+        try:
+            # Use ALSA's configured default control device, matching the default PCM
+            # used by the server audio player, rather than assuming card 0.
+            result = subprocess.run(["amixer", "get", selected], capture_output=True, text=True, timeout=3, check=True)
             values = re.findall(r"\[(\d{1,3})%\]", result.stdout)
             if values: return int(values[-1]), result.stdout.strip()
         except Exception: pass
         return None, ""
 
     def current_volume():
-        value, _ = mixer_read("Master", 0)
+        value, _ = mixer_read()
         return value if value is not None else 0
 
     def mpv_command(command, request_id=1):
@@ -210,7 +228,8 @@ def register_audio_routes(app, admin_auth, base):
     def audio_settings():
         data = read_settings()
         data["volume"] = current_volume()
-        data["volume_control"] = "Master"
+        data["volume_control"] = active_mixer_control()
+        data["mixer_controls"] = mixer_controls()
         data["server_timestamp"] = time.time()
         data["player_available"] = shutil.which("mpv") is not None
         return data
@@ -239,13 +258,14 @@ def register_audio_routes(app, admin_auth, base):
     @router.post("/api/audio/volume", dependencies=[Depends(admin_auth)])
     def set_audio_volume(data: VolumeRequest):
         try:
-            subprocess.run(["amixer", "-c", "0", "sset", "Master", str(data.volume) + "%"], capture_output=True, text=True, timeout=4, check=True)
-            actual, raw = mixer_read("Master", 0)
-            if actual is None: raise HTTPException(500, "Master mixer control is not readable")
+            control = active_mixer_control()
+            subprocess.run(["amixer", "sset", control, str(data.volume) + "%"], capture_output=True, text=True, timeout=4, check=True)
+            actual, raw = mixer_read(control)
+            if actual is None: raise HTTPException(500, control + " mixer control is not readable")
             if abs(actual-data.volume)>2: raise HTTPException(409, "ALSA did not apply requested level; read-back is "+str(actual)+"%")
         except FileNotFoundError: raise HTTPException(503, "amixer is not installed")
         except subprocess.CalledProcessError as exc: raise HTTPException(500, (exc.stderr or exc.stdout or "Mixer error")[-300:])
-        return {"ok": True, "volume": actual, "control": "Master", "verified": True}
+        return {"ok": True, "volume": actual, "control": control, "verified": True}
 
     @router.post("/api/audio/play", dependencies=[Depends(admin_auth)])
     def play_audio(data: PlayRequest):
