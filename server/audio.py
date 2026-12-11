@@ -12,6 +12,7 @@ import urllib.request
 import wave
 import struct
 import math
+import threading
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -42,6 +43,10 @@ def register_audio_routes(app, admin_auth, base):
     ipc_socket = "/tmp/shefo-core-audio.sock"
     player = {"process": None}
     alarm_player = {"process": None}
+    alarm_restore = {"path": "", "position": 0, "paused": False}
+    library_cache_file = Path(base) / "data" / "audio-library-cache.json"
+    library_cache = {"items": None, "scanned_at": 0}
+    library_lock = threading.Lock()
 
     def read_settings():
         try:
@@ -203,19 +208,19 @@ def register_audio_routes(app, admin_auth, base):
             pass
         return result
 
-    @router.get("/api/audio/library", dependencies=[Depends(admin_auth)])
-    def audio_library():
+    def scan_music_library():
         if not music_dir.is_dir():
             raise HTTPException(404, "Music directory not found")
         result = []
+        extensions = {".mp3", ".wav", ".ogg", ".oga", ".m4a", ".aac", ".flac",
+                      ".opus", ".wma", ".aiff", ".aif"}
         for path in music_dir.rglob("*"):
-            if path.is_file() and path.suffix.lower() in {
-                ".mp3", ".wav", ".ogg", ".oga", ".m4a", ".aac", ".flac",
-                ".opus", ".wma", ".aiff", ".aif"
-            }:
+            if path.is_file() and path.suffix.lower() in extensions:
                 try:
                     rel = path.relative_to(music_dir).as_posix()
-                    item = {"name": path.stem, "path": rel, "size": path.stat().st_size}
+                    stat = path.stat()
+                    item = {"name": path.stem, "path": rel, "size": stat.st_size,
+                            "mtime": int(stat.st_mtime)}
                     item.update(track_metadata(path))
                     result.append(item)
                 except OSError:
@@ -223,7 +228,39 @@ def register_audio_routes(app, admin_auth, base):
                 if len(result) >= 2000:
                     break
         result.sort(key=lambda item: item.get("title", item["name"]).lower())
+        library_cache_file.parent.mkdir(parents=True, exist_ok=True)
+        payload = {"scanned_at": int(time.time()), "items": result}
+        tmp = library_cache_file.with_suffix(".tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False))
+        tmp.replace(library_cache_file)
+        library_cache["items"] = result
+        library_cache["scanned_at"] = payload["scanned_at"]
         return result
+
+    def get_music_library():
+        with library_lock:
+            if library_cache["items"] is not None:
+                return library_cache["items"]
+            try:
+                saved = json.loads(library_cache_file.read_text())
+                if isinstance(saved.get("items"), list):
+                    library_cache["items"] = saved["items"]
+                    library_cache["scanned_at"] = int(saved.get("scanned_at", 0))
+                    return library_cache["items"]
+            except Exception:
+                pass
+            return scan_music_library()
+
+    @router.get("/api/audio/library", dependencies=[Depends(admin_auth)])
+    def audio_library():
+        return get_music_library()
+
+    @router.post("/api/audio/library/refresh", dependencies=[Depends(admin_auth)])
+    def refresh_audio_library():
+        with library_lock:
+            library_cache["items"] = None
+            items = scan_music_library()
+        return {"ok": True, "count": len(items), "scanned_at": library_cache["scanned_at"]}
 
     @router.get("/api/audio/art", dependencies=[Depends(admin_auth)])
     def audio_art(path: str):
@@ -337,6 +374,12 @@ def register_audio_routes(app, admin_auth, base):
         if not shutil.which("mpv"):
             raise HTTPException(503, "mpv is not installed")
         stop_alarm_player()
+        # Preserve the current server track so the alarm can temporarily take the ALSA device.
+        state = audio_state()
+        alarm_restore["path"] = state.get("path", "")
+        alarm_restore["position"] = int(state.get("position", 0) / 1000)
+        alarm_restore["paused"] = not bool(state.get("playing", False))
+        stop_player()
         tone_file = Path(base) / "data" / "shefo-alarm-tone.wav"
         tone_file.parent.mkdir(parents=True, exist_ok=True)
         if not tone_file.is_file():
@@ -362,6 +405,21 @@ def register_audio_routes(app, admin_auth, base):
     @router.post("/api/audio/alarm/stop", dependencies=[Depends(admin_auth)])
     def stop_alarm_audio():
         stop_alarm_player()
+        restore_path = alarm_restore.get("path", "")
+        if restore_path and read_settings().get("output") == "server":
+            try:
+                track = resolve_track(restore_path)
+                args = ["mpv", "--no-video", "--no-terminal", "--ao=alsa",
+                        "--audio-device=alsa/default", "--input-ipc-server=" + ipc_socket,
+                        "--start=" + str(max(0, alarm_restore.get("position", 0))), str(track)]
+                player["process"] = subprocess.Popen(args, stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                if alarm_restore.get("paused"):
+                    time.sleep(0.25)
+                    mpv_command(["set_property", "pause", True], 21)
+            except Exception:
+                player["process"] = None
+        alarm_restore.update({"path": "", "position": 0, "paused": False})
         return {"ok": True}
 
     @router.get("/api/audio/diagnostics", dependencies=[Depends(admin_auth)])
