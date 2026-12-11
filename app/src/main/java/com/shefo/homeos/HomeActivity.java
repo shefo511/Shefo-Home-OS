@@ -249,6 +249,14 @@ public class HomeActivity extends Activity {
         timeBlock.addView(clockText);
         timeBlock.addView(dateText);
         header.addView(timeBlock);
+        TextView audioButton = text("♫", 23, GREEN);
+        audioButton.setGravity(Gravity.CENTER);
+        audioButton.setBackground(surface(PANEL, Color.rgb(43, 57, 46), 16));
+        LinearLayout.LayoutParams audioParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+        audioParams.leftMargin = dp(10);
+        header.addView(audioButton, audioParams);
+        audioButton.setOnClickListener(v -> startActivity(new Intent(HomeActivity.this, AudioActivity.class)));
+
 
         TextView settings = text("⚙", 23, GREEN);
         settings.setGravity(Gravity.CENTER);
