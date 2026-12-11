@@ -1168,6 +1168,13 @@ public class HomeActivity extends Activity {
         return super.dispatchTouchEvent(event);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (homeVolumeSlider != null) refreshMasterVolume();
+        if (weatherCityText != null) { lastWeatherRefresh = 0; refreshWeather(); }
+        if (homeTrackName != null) refreshHomeAudio();
+    }
+
     @Override protected void onDestroy() {
         handler.removeCallbacks(refreshRunnable);
         handler.removeCallbacks(homeAudioTicker);
