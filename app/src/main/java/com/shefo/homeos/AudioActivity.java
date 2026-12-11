@@ -49,18 +49,18 @@ public class AudioActivity extends Activity {
     }
     private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable surface(int c,int s,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(ShefoTheme.cornerRadius(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0),r)));if(s!=Color.TRANSPARENT)d.setStroke(dp(1),s);return d;}
-    private TextView text(String s,int z,int c){TextView t=new TextView(this);t.setText(s);t.setTextSize(z);t.setTextColor(c);t.setGravity(Gravity.CENTER_VERTICAL);t.setIncludeFontPadding(false);return t;}
+    private TextView text(String s,int z,int c){TextView t=new TextView(this);t.setText(s);t.setTextSize(z);t.setTextColor(c);t.setGravity(Gravity.CENTER_VERTICAL);t.setIncludeFontPadding(false);t.setTypeface(ShefoTypography.get(this,Typeface.NORMAL));return t;}
     private LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
-    private TextView label(String s){TextView t=text(s,10,MUTED);t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
-    private TextView button(String s){TextView t=text(s,12,GREEN);t.setGravity(Gravity.CENTER);t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setBackground(surface(ALT,LINE,13));return t;}
+    private TextView label(String s){TextView t=text(s,10,MUTED);t.setTypeface(ShefoTypography.get(this, Typeface.BOLD));return t;}
+    private TextView button(String s){TextView t=text(s,12,GREEN);t.setGravity(Gravity.CENTER);t.setTypeface(ShefoTypography.get(this, Typeface.BOLD));t.setBackground(surface(ALT,LINE,13));return t;}
 
     private void build(){
         LinearLayout root=col();root.setPadding(dp(22),dp(14),dp(22),dp(12));java.io.File wallpaper=new java.io.File(getFilesDir(),"shefo-wallpaper.jpg");
         if(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getBoolean("use_custom_wallpaper",false)&&wallpaper.isFile()){android.graphics.Bitmap bm=BitmapFactory.decodeFile(wallpaper.getAbsolutePath());if(bm!=null){android.graphics.drawable.BitmapDrawable d=new android.graphics.drawable.BitmapDrawable(getResources(),bm);d.setAlpha(118);root.setBackground(d);}else ShefoTheme.applyBackground(this,root);}else ShefoTheme.applyBackground(this,root);
         LinearLayout header=row();TextView back=text("‹",35,GREEN);back.setGravity(Gravity.CENTER);
         header.addView(back,new LinearLayout.LayoutParams(dp(42),dp(44)));back.setOnClickListener(v->finish());
-        LinearLayout title=col();TextView t=text("Audio",24,WHITE);t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.addView(t);title.addView(label("SHEFO  /  MUSIC"));
+        LinearLayout title=col();TextView t=text("Audio",24,WHITE);t.setTypeface(ShefoTypography.get(this, Typeface.BOLD));title.addView(t);title.addView(label("SHEFO  /  MUSIC"));
         header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         outputText=button("TABLET  ▾");outputText.setPadding(dp(12),0,dp(12),0);header.addView(outputText,new LinearLayout.LayoutParams(-2,dp(40)));outputText.setOnClickListener(v->chooseOutput());root.addView(header);
         View line=new View(this);line.setBackgroundColor(LINE);LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,dp(1));dl.topMargin=dp(10);dl.bottomMargin=dp(12);root.addView(line,dl);
@@ -69,7 +69,7 @@ public class AudioActivity extends Activity {
         left.addView(label("NOW PLAYING"));
         artwork=new ImageView(this);artwork.setScaleType(ImageView.ScaleType.CENTER_CROP);artwork.setBackground(surface(ALT,LINE,16));
         LinearLayout.LayoutParams art=new LinearLayout.LayoutParams(dp(112),dp(112));art.gravity=Gravity.CENTER_HORIZONTAL;art.topMargin=dp(8);art.bottomMargin=dp(9);left.addView(artwork,art);
-        nowPlaying=text("Choose a track",16,WHITE);nowPlaying.setTypeface(Typeface.DEFAULT,Typeface.BOLD);nowPlaying.setMaxLines(2);left.addView(nowPlaying);
+        nowPlaying=text("Choose a track",16,WHITE);nowPlaying.setTypeface(ShefoTypography.get(this, Typeface.BOLD));nowPlaying.setMaxLines(2);left.addView(nowPlaying);
         artistText=text("SERVER MUSIC LIBRARY",10,MUTED);artistText.setPadding(0,dp(4),0,dp(7));left.addView(artistText);
         LinearLayout time=row();elapsed=text("0:00",10,MUTED);duration=text("0:00",10,MUTED);time.addView(elapsed,new LinearLayout.LayoutParams(0,-2,1));duration.setGravity(Gravity.RIGHT);time.addView(duration);left.addView(time);
         progress=new SeekBar(this);progress.setMax(1000);left.addView(progress);
@@ -86,7 +86,7 @@ public class AudioActivity extends Activity {
         volume=new SeekBar(this);volume.setMax(100);left.addView(volume);
         volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int p,boolean u){if(u)volumeValue.setText(p+"%");}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){postVolume(s.getProgress());}});TextView diagnose=button("DIAGNOSE ALSA");LinearLayout.LayoutParams diagnoseLp=new LinearLayout.LayoutParams(-1,dp(34));diagnoseLp.topMargin=dp(5);left.addView(diagnose,diagnoseLp);diagnose.setOnClickListener(v->showAlsaDiagnostics());
         LinearLayout right=col();right.setPadding(dp(13),dp(12),dp(13),dp(10));right.setBackground(surface(PANEL,LINE,18));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,-1,0.55f);rp.leftMargin=dp(12);content.addView(right,rp);
-        LinearLayout lh=row();TextView heading=text("Music library",18,WHITE);heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);lh.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout lh=row();TextView heading=text("Music library",18,WHITE);heading.setTypeface(ShefoTypography.get(this, Typeface.BOLD));lh.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         trackCount=text("LOADING",9,GREEN);trackCount.setPadding(dp(9),dp(6),dp(9),dp(6));trackCount.setBackground(surface(ALT,LINE,20));lh.addView(trackCount);TextView refresh=button("REFRESH");LinearLayout.LayoutParams refreshLp=new LinearLayout.LayoutParams(-2,dp(32));refreshLp.leftMargin=dp(7);lh.addView(refresh,refreshLp);refresh.setOnClickListener(v->refreshLibrary());right.addView(lh);
         TextView path=text("SERVER STORAGE  ·  /DATA/MEDIA/MUSIC",9,MUTED);path.setPadding(0,dp(5),0,dp(10));right.addView(path);
         ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);list=col();scroll.addView(list);right.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));

@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [ main, feature/theme-gallery-apple-home ]
+    branches: [ main, feature/theme-gallery-apple-home, feature/apple-typography-noto-arabic ]
   workflow_dispatch:
 
 permissions:
@@ -21,6 +21,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Verify bundled typography assets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ('NotoSansArabic-Regular.ttf', 'NotoSansArabic-Bold.ttf'):
+              data = (Path('app/src/main/assets/fonts') / name).read_bytes()
+              assert data[:4] == b'\\x00\\x01\\x00\\x00', f'{name} is not a valid TrueType font'
+              assert len(data) > 100_000, f'{name} looks incomplete'
+          PY
 
       - name: Validate server audio backend
         run: |
