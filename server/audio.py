@@ -5,6 +5,7 @@ import re
 import shutil
 import socket
 import subprocess
+import time
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -177,6 +178,7 @@ def register_audio_routes(app, admin_auth, base):
     def audio_settings():
         data = read_settings()
         data["volume"] = current_volume()
+        data["server_timestamp"] = time.time()
         data["player_available"] = shutil.which("mpv") is not None
         return data
 
