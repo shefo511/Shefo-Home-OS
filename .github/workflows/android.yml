@@ -79,8 +79,8 @@ jobs:
         if: env.RELEASE_BUILD == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.3.8
-          name: Shefo Home OS v0.3.8
+          tag_name: v0.3.9
+          name: Shefo Home OS v0.3.9
           target_commitish: main
           files: app/build/outputs/apk/release/app-release.apk
           overwrite_files: true
