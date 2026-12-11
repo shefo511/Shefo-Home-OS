@@ -1039,8 +1039,8 @@ public class HomeActivity extends Activity {
  }
 
     private void loadHomeArtwork(String path) {
- new Thread(() -> {HttpURLConnection c=null;try{String encoded=java.net.URLEncoder.encode(path,"UTF-8");c=(HttpURLConnection)new URL(serverUrl+"/api/audio/art?path="+encoded).openConnection();c.setConnectTimeout(7000);c.setReadTimeout(10000);c.setRequestProperty("X-API-Token",apiToken);int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("Artwork HTTP "+code);BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=2;final android.graphics.Bitmap bitmap=BitmapFactory.decodeStream(c.getInputStream(),null,options);runOnUiThread(()->{if(bitmap!=null&&path.equals(getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("path","")))homeAlbumArt.setImageBitmap(bitmap);});}catch(Exception ignored){runOnUiThread(()->{if(path.equals(getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("path","")))homeAlbumArt.setImageResource(android.R.drawable.ic_media_play);});}finally{if(c!=null)c.disconnect();}},"shefo-home-art").start();
-}
+        MusicArtwork.load(this,serverUrl,apiToken,path,homeAlbumArt,android.R.drawable.ic_media_play);
+    }
 
     private void toggleHomePlayback() {
         android.content.SharedPreferences p = getSharedPreferences(AudioService.PREFS, MODE_PRIVATE);
