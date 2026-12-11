@@ -172,6 +172,9 @@ public class HomeActivity extends Activity {
     private long lastInteraction;
     private boolean ambient = false;
     private JSONArray homeLibrary = new JSONArray();
+    private volatile boolean homeLibraryLoading = false;
+    private volatile boolean homeLibraryLoaded = false;
+    private int pendingHomeTrackDelta = 0;
     private final Runnable idleRunnable = () -> { if (!isFinishing()) enterAod(); };
     private volatile boolean refreshing = false;
 
@@ -208,7 +211,7 @@ public class HomeActivity extends Activity {
         handler.postDelayed(idleRunnable, 180000L);
     }
 
-    private void applyThemeColors(){boolean light=getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getBoolean("light_theme",false);BG=light?Color.rgb(238,242,239):Color.rgb(8,12,11);PANEL=light?Color.argb(242,255,255,255):Color.argb(232,19,25,22);PANEL_ALT=light?Color.rgb(229,236,231):Color.argb(232,24,32,27);MUTED=light?Color.rgb(91,105,96):Color.rgb(139,151,142);WHITE=light?Color.rgb(24,35,28):Color.rgb(239,245,239);}
+    private void applyThemeColors(){int[] c=ShefoTheme.colors(this);BG=c[0];PANEL=c[1];PANEL_ALT=c[2];WHITE=c[3];MUTED=c[4];GREEN=c[5];}
     private int dp(float value) {
         return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
     }
@@ -860,7 +863,7 @@ public class HomeActivity extends Activity {
  LinearLayout info=vertical();info.setGravity(Gravity.CENTER_VERTICAL);info.setPadding(dp(10),0,dp(4),0);homeTrackName=text("Nothing playing",14,WHITE);homeTrackName.setTypeface(Typeface.DEFAULT,Typeface.BOLD);homeTrackName.setSingleLine(true);homeTrackName.setEllipsize(android.text.TextUtils.TruncateAt.END);homeTrackArtist=text("Your music will appear here",10,MUTED);homeTrackArtist.setSingleLine(true);homeTrackArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);info.addView(homeTrackName);info.addView(homeTrackArtist);main.addView(info,new LinearLayout.LayoutParams(0,dp(66),1));music.addView(main,new LinearLayout.LayoutParams(-1,0,1));
  LinearLayout controls=horizontal();controls.setGravity(Gravity.CENTER);TextView previous=text("◀|",18,WHITE),next=text("|▶",18,WHITE);previous.setGravity(Gravity.CENTER);next.setGravity(Gravity.CENTER);previous.setBackground(surface(PANEL_ALT,Color.rgb(43,57,46),13));next.setBackground(surface(PANEL_ALT,Color.rgb(43,57,46),13));homePlayButton=text("▶",18,GREEN);homePlayButton.setGravity(Gravity.CENTER);homePlayButton.setBackground(surface(Color.rgb(35,51,34),Color.rgb(64,88,49),14));controls.addView(previous,new LinearLayout.LayoutParams(dp(46),dp(34)));LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(dp(48),dp(34));pp.leftMargin=dp(12);pp.rightMargin=dp(12);controls.addView(homePlayButton,pp);controls.addView(next,new LinearLayout.LayoutParams(dp(46),dp(34)));previous.setOnClickListener(v->changeHomeTrack(-1));next.setOnClickListener(v->changeHomeTrack(1));homePlayButton.setOnClickListener(v->toggleHomePlayback());open.setOnClickListener(v->startActivity(new Intent(HomeActivity.this,AudioActivity.class)));main.setOnClickListener(v->startActivity(new Intent(HomeActivity.this,AudioActivity.class)));music.addView(controls);
  homeTrackProgress=new SeekBar(this);homeTrackProgress.setMax(1000);homeTrackProgress.setPadding(dp(2),0,dp(2),0);homeTrackProgress.setMinimumHeight(dp(28));homeTrackProgress.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int x,boolean u){}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){Intent i=new Intent(HomeActivity.this,AudioService.class);i.setAction(AudioService.ACTION_SEEK);i.putExtra("position",(int)(homeTrackDuration()*b.getProgress()/1000f));startService(i);}});music.addView(homeTrackProgress,new LinearLayout.LayoutParams(-1,dp(30)));
- LinearLayout weather=vertical();weather.setPadding(dp(15),dp(12),dp(15),dp(12));weather.setBackground(surface(PANEL,Color.rgb(43,57,46),22));LinearLayout.LayoutParams wlp=new LinearLayout.LayoutParams(0,dp(180),1f);wlp.leftMargin=dp(10);widgets.addView(weather,wlp);LinearLayout wh=horizontal();wh.addView(eyebrow("LOCAL WEATHER"),new LinearLayout.LayoutParams(0,-2,1));wh.addView(text("◌",16,GREEN));weather.addView(wh);weatherCityText=text("SET CITY",10,MUTED);weatherCityText.setSingleLine(true);weatherCityText.setPadding(0,dp(6),0,0);weather.addView(weatherCityText);weatherTempText=text("—°",40,WHITE);weather.addView(weatherTempText);weatherConditionText=text("Set location in settings",10,MUTED);weatherConditionText.setSingleLine(true);weatherConditionText.setEllipsize(android.text.TextUtils.TruncateAt.END);weather.addView(weatherConditionText);weather.setOnClickListener(v->startActivityForResult(new Intent(HomeActivity.this,UiSettingsActivity.class),77));root.addView(widgets);
+ LinearLayout weather=vertical();weather.setPadding(dp(15),dp(12),dp(15),dp(12));weather.setBackground(surface(PANEL,Color.rgb(43,57,46),22));LinearLayout.LayoutParams wlp=new LinearLayout.LayoutParams(0,dp(180),1f);wlp.leftMargin=dp(10);widgets.addView(weather,wlp);LinearLayout wh=horizontal();wh.addView(eyebrow("LOCAL WEATHER"),new LinearLayout.LayoutParams(0,-2,1));wh.addView(text("◌",16,GREEN));weather.addView(wh);weatherCityText=text("GIZA",10,MUTED);weatherCityText.setSingleLine(true);weatherCityText.setPadding(0,dp(6),0,0);weather.addView(weatherCityText);weatherTempText=text("—°",40,WHITE);weather.addView(weatherTempText);weatherConditionText=text("Set location in settings",10,MUTED);weatherConditionText.setSingleLine(true);weatherConditionText.setEllipsize(android.text.TextUtils.TruncateAt.END);weather.addView(weatherConditionText);weather.setOnClickListener(v->startActivityForResult(new Intent(HomeActivity.this,UiSettingsActivity.class),77));root.addView(widgets);
  LinearLayout volume=horizontal();volume.setPadding(dp(13),dp(5),dp(13),dp(5));volume.setBackground(surface(PANEL,Color.rgb(43,57,46),18));LinearLayout.LayoutParams vlp=new LinearLayout.LayoutParams(-1,dp(56));vlp.topMargin=dp(9);volume.addView(text("◖",18,GREEN),new LinearLayout.LayoutParams(dp(28),-2));volume.addView(eyebrow("SERVER ALSA"),new LinearLayout.LayoutParams(dp(105),-2));homeVolumeSlider=new SeekBar(this);homeVolumeSlider.setMax(100);volume.addView(homeVolumeSlider,new LinearLayout.LayoutParams(0,dp(42),1));homeVolumeText=text("—%",12,GREEN);homeVolumeText.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);volume.addView(homeVolumeText,new LinearLayout.LayoutParams(dp(48),-1));homeVolumeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int x,boolean u){if(u)homeVolumeText.setText(x+"%");}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){setMasterVolume(b.getProgress());}});root.addView(volume);
 }
 
@@ -871,9 +874,28 @@ public class HomeActivity extends Activity {
 
     private void refreshHomeAudio(){try{android.content.SharedPreferences p=getSharedPreferences(AudioService.PREFS,MODE_PRIVATE);String name=p.getString("name",""),artist=p.getString("artist",""),path=p.getString("path","");long pos=parseLong(p.getString("position","0")),dur=parseLong(p.getString("duration","0"));boolean playing="true".equals(p.getString("playing","false"));homeTrackName.setText(name.length()==0?"Nothing playing":name);homeTrackArtist.setText(artist.length()==0?(playing?"NOW PLAYING":"LAST PLAYED"):artist);homePlayButton.setText(playing?"Ⅱ":"▶");homeTrackProgress.setProgress(dur>0?(int)Math.min(1000,pos*1000/dur):0);if(path.length()>0&&!path.equals(lastHomeArtPath)){lastHomeArtPath=path;homeAlbumArt.setImageResource(android.R.drawable.ic_media_play);loadHomeArtwork(path);}}catch(Exception ignored){}}
  private long parseLong(String v){try{return Long.parseLong(v);}catch(Exception e){return 0;}}
- private void loadHomeLibrary(){new Thread(()->{HttpURLConnection c=null;try{c=(HttpURLConnection)new URL(serverUrl+"/api/audio/library").openConnection();c.setConnectTimeout(5000);c.setReadTimeout(10000);c.setRequestProperty("X-API-Token",apiToken);BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line);r.close();homeLibrary=new JSONArray(b.toString());}catch(Exception ignored){}finally{if(c!=null)c.disconnect();}},"shefo-home-library").start();}
- private void changeHomeTrack(int delta){if(homeLibrary.length()==0){loadHomeLibrary();Toast.makeText(this,"Loading music library…",Toast.LENGTH_SHORT).show();return;}String path=getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("path","");int index=-1;for(int n=0;n<homeLibrary.length();n++){JSONObject o=homeLibrary.optJSONObject(n);if(o!=null&&path.equals(o.optString("path"))){index=n;break;}}int next=index<0?(delta>0?0:homeLibrary.length()-1):(index+delta+homeLibrary.length())%homeLibrary.length();JSONObject o=homeLibrary.optJSONObject(next);if(o==null)return;Intent i=new Intent(this,AudioService.class);i.setAction(AudioService.ACTION_PLAY);i.putExtra("path",o.optString("path"));i.putExtra("name",o.optString("title",o.optString("name")));i.putExtra("artist",o.optString("artist",""));i.putExtra("duration",o.optLong("duration",0)*1000L);i.putExtra("output",getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("output","tablet"));i.putExtra("server",serverUrl);i.putExtra("token",apiToken);startService(i);}
-
+ private void loadHomeLibrary(){
+  if(homeLibraryLoading||homeLibraryLoaded)return;homeLibraryLoading=true;
+  new Thread(()->{HttpURLConnection c=null;try{
+   c=(HttpURLConnection)new URL(serverUrl+"/api/audio/library").openConnection();c.setConnectTimeout(5000);c.setReadTimeout(15000);c.setRequestProperty("X-API-Token",apiToken);
+   BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line);r.close();
+   JSONArray loaded=new JSONArray(b.toString());
+   runOnUiThread(()->{homeLibrary=loaded;homeLibraryLoaded=true;homeLibraryLoading=false;if(pendingHomeTrackDelta!=0){int d=pendingHomeTrackDelta;pendingHomeTrackDelta=0;changeHomeTrackNow(d);}});
+  }catch(Exception e){runOnUiThread(()->{homeLibraryLoading=false;if(pendingHomeTrackDelta!=0)Toast.makeText(this,"Music library unavailable — check server",Toast.LENGTH_LONG).show();pendingHomeTrackDelta=0;});}
+  finally{if(c!=null)c.disconnect();}},"shefo-home-library").start();
+ }
+ private void changeHomeTrack(int delta){
+  if(!homeLibraryLoaded){pendingHomeTrackDelta+=delta;if(!homeLibraryLoading)loadHomeLibrary();return;}
+  changeHomeTrackNow(delta);
+ }
+ private void changeHomeTrackNow(int delta){
+  if(homeLibrary.length()==0){Toast.makeText(this,"No music found on server",Toast.LENGTH_SHORT).show();return;}
+  String path=getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("path","");int index=-1;
+  for(int n=0;n<homeLibrary.length();n++){JSONObject o=homeLibrary.optJSONObject(n);if(o!=null&&path.equals(o.optString("path"))){index=n;break;}}
+  int next=index<0?(delta>=0?0:homeLibrary.length()-1):(index+delta%homeLibrary.length()+homeLibrary.length())%homeLibrary.length();
+  JSONObject o=homeLibrary.optJSONObject(next);if(o==null)return;
+  Intent i=new Intent(this,AudioService.class);i.setAction(AudioService.ACTION_PLAY);i.putExtra("path",o.optString("path"));i.putExtra("name",o.optString("title",o.optString("name")));i.putExtra("artist",o.optString("artist",""));i.putExtra("duration",o.optLong("duration",0)*1000L);i.putExtra("output",getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("output","tablet"));i.putExtra("server",serverUrl);i.putExtra("token",apiToken);startService(i);
+ }
 
     private void loadHomeArtwork(String path) {
  new Thread(() -> {HttpURLConnection c=null;try{String encoded=java.net.URLEncoder.encode(path,"UTF-8");c=(HttpURLConnection)new URL(serverUrl+"/api/audio/art?path="+encoded).openConnection();c.setConnectTimeout(7000);c.setReadTimeout(10000);c.setRequestProperty("X-API-Token",apiToken);int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("Artwork HTTP "+code);BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=2;final android.graphics.Bitmap bitmap=BitmapFactory.decodeStream(c.getInputStream(),null,options);runOnUiThread(()->{if(bitmap!=null&&path.equals(getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("path","")))homeAlbumArt.setImageBitmap(bitmap);});}catch(Exception ignored){runOnUiThread(()->{if(path.equals(getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("path","")))homeAlbumArt.setImageResource(android.R.drawable.ic_media_play);});}finally{if(c!=null)c.disconnect();}},"shefo-home-art").start();
@@ -914,8 +936,8 @@ public class HomeActivity extends Activity {
  c=(HttpURLConnection)new URL(serverUrl+"/api/audio/volume").openConnection();c.setConnectTimeout(5000);c.setReadTimeout(5000);c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("X-API-Token",apiToken);c.setRequestProperty("Content-Type","application/json");
  byte[] payload=new JSONObject().put("volume",value).toString().getBytes("UTF-8");java.io.OutputStream os=c.getOutputStream();os.write(payload);os.flush();os.close();
  int code=c.getResponseCode();InputStream stream=code>=400?c.getErrorStream():c.getInputStream();StringBuilder body=new StringBuilder();if(stream!=null){BufferedReader reader=new BufferedReader(new InputStreamReader(stream,"UTF-8"));String line;while((line=reader.readLine())!=null)body.append(line);reader.close();}
- if(code<200||code>=300)throw new Exception("HTTP "+code+" "+body.toString());JSONObject result=new JSONObject(body.toString());int actual=result.optInt("volume",value);
- runOnUiThread(()->{homeVolumeSlider.setProgress(actual);homeVolumeText.setText(actual+"%");Toast.makeText(this,"Server mixer set to "+actual+"%",Toast.LENGTH_SHORT).show();});
+ if(code<200||code>=300)throw new Exception("HTTP "+code+" "+body.toString());JSONObject result=new JSONObject(body.toString());int actual=result.optInt("volume",value);String control=result.optString("control","default playback");
+ runOnUiThread(()->{homeVolumeSlider.setProgress(actual);homeVolumeText.setText(actual+"%");Toast.makeText(this,"Playback mixer ("+control+") set to "+actual+"%",Toast.LENGTH_SHORT).show();});
  }catch(Exception e){runOnUiThread(()->{Toast.makeText(this,"ALSA failed: "+e.getMessage(),Toast.LENGTH_LONG).show();refreshMasterVolume();});}finally{if(c!=null)c.disconnect();}},"shefo-volume-set").start();
 }
 
@@ -952,52 +974,32 @@ public class HomeActivity extends Activity {
 
 
     private void refreshWeather() {
-        long now = System.currentTimeMillis();
-        if (now - lastWeatherRefresh < 15 * 60 * 1000L) return;
-        lastWeatherRefresh = now;
-        String city = getSharedPreferences("shefo_ui_prefs", MODE_PRIVATE).getString("weather_city", "").trim();
-        if (city.length() == 0) {
-            weatherCityText.setText("SET CITY");
-            weatherTempText.setText("—°");
-            weatherConditionText.setText("Open UI settings");getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).edit().putString("weather_city_cached","").putString("weather_temp_cached","—°").putString("weather_condition_cached","Weather not configured").apply();
-            return;
-        }
-        new Thread(() -> {
-            HttpURLConnection c = null;
-            try {
-                String geoUrl = "https://geocoding-api.open-meteo.com/v1/search?count=1&name="
-                        + java.net.URLEncoder.encode(city, "UTF-8");
-                c = (HttpURLConnection)new URL(geoUrl).openConnection();
-                c.setConnectTimeout(7000); c.setReadTimeout(7000);
-                if (c instanceof javax.net.ssl.HttpsURLConnection)
-                    ((javax.net.ssl.HttpsURLConnection)c).setSSLSocketFactory(tls12SocketFactory());
-                JSONObject geo = new JSONObject(readConnection(c));
-                JSONArray results = geo.optJSONArray("results");
-                if (results == null || results.length() == 0) throw new Exception("City not found");
-                JSONObject place = results.getJSONObject(0);
-                double lat = place.getDouble("latitude"), lon = place.getDouble("longitude");
-                c = (HttpURLConnection)new URL("https://api.open-meteo.com/v1/forecast?latitude=" + lat
-                        + "&longitude=" + lon + "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=Africa%2FCairo").openConnection();
-                c.setConnectTimeout(7000); c.setReadTimeout(7000);
-                if (c instanceof javax.net.ssl.HttpsURLConnection)
-                    ((javax.net.ssl.HttpsURLConnection)c).setSSLSocketFactory(tls12SocketFactory());
-                JSONObject forecast = new JSONObject(readConnection(c));
-                JSONObject current = forecast.optJSONObject("current");
-                if (current == null) throw new Exception("Weather unavailable");
-                final String cityName = place.optString("name", city);
-                final String temp = Math.round(current.optDouble("temperature_2m")) + "°";
-                final String condition = weatherDescription(current.optInt("weather_code"))
-                        + "  ·  " + current.optInt("relative_humidity_2m") + "% humidity";
-                runOnUiThread(() -> {
-                    weatherCityText.setText(cityName.toUpperCase(Locale.US));
-                    weatherTempText.setText(temp);
-                    weatherConditionText.setText(condition);
-                    getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).edit().putString("weather_city_cached",cityName).putString("weather_temp_cached",temp).putString("weather_condition_cached",condition).apply();
-                });
-            } catch (Exception e) {
-                runOnUiThread(() -> weatherConditionText.setText("Weather unavailable"));
-            } finally { if (c != null) c.disconnect(); }
-        }, "shefo-weather").start();
+        long now=System.currentTimeMillis();if(now-lastWeatherRefresh<15*60*1000L)return;lastWeatherRefresh=now;
+        android.content.SharedPreferences prefs=getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE);
+        String city=prefs.getString("weather_city","Giza, Egypt").trim();if(city.length()==0)city="Giza, Egypt";
+        weatherCityText.setText(prefs.getString("weather_city_cached",city).toUpperCase(Locale.US));
+        weatherTempText.setText(prefs.getString("weather_temp_cached","—°"));
+        weatherConditionText.setText(prefs.getString("weather_condition_cached","Loading weather…"));
+        final String requestedCity=city;
+        new Thread(()->{HttpURLConnection c=null;try{
+            double lat=30.0131,lon=31.2089;String cityName="GIZA";
+            if(!requestedCity.toLowerCase(Locale.US).contains("giza")){
+                String geoUrl="https://geocoding-api.open-meteo.com/v1/search?count=1&name="+java.net.URLEncoder.encode(requestedCity,"UTF-8");
+                c=(HttpURLConnection)new URL(geoUrl).openConnection();c.setConnectTimeout(7000);c.setReadTimeout(7000);
+                if(c instanceof javax.net.ssl.HttpsURLConnection)((javax.net.ssl.HttpsURLConnection)c).setSSLSocketFactory(tls12SocketFactory());
+                JSONObject geo=new JSONObject(readConnection(c));c.disconnect();c=null;JSONArray results=geo.optJSONArray("results");
+                if(results==null||results.length()==0)throw new Exception("City not found");JSONObject place=results.getJSONObject(0);
+                lat=place.getDouble("latitude");lon=place.getDouble("longitude");cityName=place.optString("name",requestedCity).toUpperCase(Locale.US);
+            }
+            String url="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=Africa%2FCairo";
+            c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(7000);c.setReadTimeout(7000);
+            if(c instanceof javax.net.ssl.HttpsURLConnection)((javax.net.ssl.HttpsURLConnection)c).setSSLSocketFactory(tls12SocketFactory());
+            JSONObject forecast=new JSONObject(readConnection(c));JSONObject current=forecast.optJSONObject("current");if(current==null)throw new Exception("Weather unavailable");
+            final String displayCity=cityName;final String temp=Math.round(current.optDouble("temperature_2m"))+"°";
+            final String condition=weatherDescription(current.optInt("weather_code"))+"  ·  "+current.optInt("relative_humidity_2m")+"% humidity";
+            runOnUiThread(()->{weatherCityText.setText(displayCity);weatherTempText.setText(temp);weatherConditionText.setText(condition);prefs.edit().putString("weather_city_cached",displayCity).putString("weather_temp_cached",temp).putString("weather_condition_cached",condition).apply();});
+        }catch(Exception e){runOnUiThread(()->{String cached=prefs.getString("weather_condition_cached","");weatherConditionText.setText(cached.length()>0?cached+"  ·  cached":"Weather unavailable");});}
+        finally{if(c!=null)c.disconnect();}},"shefo-weather").start();
     }
 
     private String readConnection(HttpURLConnection c) throws Exception {
