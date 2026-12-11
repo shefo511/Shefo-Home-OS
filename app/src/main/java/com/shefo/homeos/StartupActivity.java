@@ -31,7 +31,7 @@ public class StartupActivity extends Activity {
         server=p.getString("server","http://192.168.100.5:8001");token=p.getString("api_token","");
         build();
         if(token.length()==0){handler.postDelayed(this::openHome,900);return;}
-        handler.postDelayed(this::openHome,15000);
+        handler.postDelayed(this::openHome,60000);
         new Thread(()->loadLibrary(),"shefo-startup-library").start();
     }
     private void build(){
@@ -47,7 +47,7 @@ public class StartupActivity extends Activity {
     private void loadLibrary(){
         HttpURLConnection c=null;
         try{
-            c=(HttpURLConnection)new URL(server+"/api/audio/library").openConnection();c.setConnectTimeout(5000);c.setReadTimeout(12000);c.setRequestProperty("X-API-Token",token);
+            c=(HttpURLConnection)new URL(server+"/api/audio/library").openConnection();c.setConnectTimeout(5000);c.setReadTimeout(45000);c.setRequestProperty("X-API-Token",token);
             int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);
             BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));StringBuilder body=new StringBuilder();String line;while((line=reader.readLine())!=null)body.append(line);reader.close();
             JSONArray items=new JSONArray(body.toString());
