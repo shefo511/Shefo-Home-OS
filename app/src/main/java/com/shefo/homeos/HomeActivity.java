@@ -444,7 +444,7 @@ public class HomeActivity extends Activity {
         LinearLayout item=horizontal();item.setPadding(dp(9),dp(9),dp(6),dp(9));
         item.setBackground(surface(selected?Color.argb(45,Color.red(GREEN),Color.green(GREEN),Color.blue(GREEN)):Color.TRANSPARENT,selected?ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)):Color.TRANSPARENT,13));
         TextView icon=text(glyph,17,selected?GREEN:MUTED);item.addView(icon,new LinearLayout.LayoutParams(dp(25),-2));
-        TextView name=text(label,12,selected?WHITE:MUTED);name.setTypeface(Typeface.DEFAULT,selected?Typeface.BOLD:Typeface.NORMAL);item.addView(name);
+        TextView name=text(label,12,selected?WHITE:MUTED);name.setTypeface(ShefoTypography.get(this,selected?Typeface.BOLD:Typeface.NORMAL));item.addView(name);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(42));lp.topMargin=dp(3);parent.addView(item,lp);
         if(target!=null)item.setOnClickListener(v->{if(target==UiSettingsActivity.class)startActivityForResult(new Intent(this,target),77);else startActivity(new Intent(this,target));});
     }
