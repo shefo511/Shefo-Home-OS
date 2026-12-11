@@ -16,9 +16,11 @@ mkdir -p "$BACKUP"
 cp -a "$MAIN" "$BACKUP/main.py"
 if [[ -f "$BACKEND/audio.py" ]]; then cp -a "$BACKEND/audio.py" "$BACKUP/audio.py"; fi
 SUCCESS=0
+TMP_AUDIO=""
 
 rollback() {
   local rc=$?
+  if [[ -n "$TMP_AUDIO" ]]; then rm -f "$TMP_AUDIO"; fi
   if [[ "$SUCCESS" -ne 1 ]]; then
     echo "Update failed; restoring Core files from $BACKUP" >&2
     cp -a "$BACKUP/main.py" "$MAIN" || true
@@ -42,7 +44,6 @@ fi
 
 echo "[3/6] Downloading the matching audio backend..."
 TMP_AUDIO="$(mktemp)"
-trap 'rm -f "$TMP_AUDIO"; rollback' EXIT
 curl -fsSL --retry 3 --connect-timeout 10 \
   "https://raw.githubusercontent.com/shefo511/Shefo-Home-OS/main/server/audio.py" -o "$TMP_AUDIO"
 
