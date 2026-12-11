@@ -223,7 +223,7 @@ public class HomeActivity extends Activity {
     private GradientDrawable surface(int color, int strokeColor, int radius) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
-        d.setCornerRadius(dp(radius));
+        d.setCornerRadius(dp(ShefoTheme.cornerRadius(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0),radius)));
         if (strokeColor != Color.TRANSPARENT) d.setStroke(dp(1), strokeColor);
         return d;
     }
@@ -1040,7 +1040,7 @@ public class HomeActivity extends Activity {
 
     private void applyHomeBackground(LinearLayout root) {
         File wallpaper = new File(getFilesDir(), "shefo-wallpaper.jpg");
-        if (wallpaper.isFile()) {
+        if (getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getBoolean("use_custom_wallpaper",false) && wallpaper.isFile()) {
             android.graphics.Bitmap bitmap = BitmapFactory.decodeFile(wallpaper.getAbsolutePath());
             if (bitmap != null) {
                 android.graphics.drawable.BitmapDrawable drawable =
