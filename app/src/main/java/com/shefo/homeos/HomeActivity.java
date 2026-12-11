@@ -880,9 +880,19 @@ public class HomeActivity extends Activity {
    c=(HttpURLConnection)new URL(serverUrl+"/api/audio/library").openConnection();c.setConnectTimeout(5000);c.setReadTimeout(15000);c.setRequestProperty("X-API-Token",apiToken);
    BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line);r.close();
    JSONArray loaded=new JSONArray(b.toString());
-   runOnUiThread(()->{homeLibrary=loaded;homeLibraryLoaded=true;homeLibraryLoading=false;if(pendingHomeTrackDelta!=0){int d=pendingHomeTrackDelta;pendingHomeTrackDelta=0;changeHomeTrackNow(d);}});
+   runOnUiThread(()->{homeLibrary=loaded;homeLibraryLoaded=true;homeLibraryLoading=false;if(pendingHomeTrackDelta!=0){int d=pendingHomeTrackDelta;pendingHomeTrackDelta=0;changeHomeTrackNow(d);}else{String current=getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("path","");int index=-1;for(int n=0;n<homeLibrary.length();n++){JSONObject item=homeLibrary.optJSONObject(n);if(item!=null&&current.equals(item.optString("path"))){index=n;break;}}preloadHomeNextTrack(index);}});
   }catch(Exception e){runOnUiThread(()->{homeLibraryLoading=false;if(pendingHomeTrackDelta!=0)Toast.makeText(this,"Music library unavailable — check server",Toast.LENGTH_LONG).show();pendingHomeTrackDelta=0;});}
   finally{if(c!=null)c.disconnect();}},"shefo-home-library").start();
+ }
+ private void preloadHomeNextTrack(int currentIndex){
+  if(!homeLibraryLoaded||homeLibrary.length()==0)return;
+  String selectedOutput=getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("output","tablet");
+  if(!"tablet".equals(selectedOutput))return;
+  int next=currentIndex<0?0:(currentIndex+1)%homeLibrary.length();
+  JSONObject item=homeLibrary.optJSONObject(next);if(item==null)return;
+  Intent warm=new Intent(this,AudioService.class);warm.setAction(AudioService.ACTION_PRELOAD);
+  warm.putExtra("path",item.optString("path"));warm.putExtra("server",serverUrl);warm.putExtra("token",apiToken);
+  startService(warm);
  }
  private void changeHomeTrack(int delta){
   if(!homeLibraryLoaded){pendingHomeTrackDelta+=delta;if(!homeLibraryLoading)loadHomeLibrary();return;}
@@ -894,7 +904,7 @@ public class HomeActivity extends Activity {
   for(int n=0;n<homeLibrary.length();n++){JSONObject o=homeLibrary.optJSONObject(n);if(o!=null&&path.equals(o.optString("path"))){index=n;break;}}
   int next=index<0?(delta>=0?0:homeLibrary.length()-1):(index+delta%homeLibrary.length()+homeLibrary.length())%homeLibrary.length();
   JSONObject o=homeLibrary.optJSONObject(next);if(o==null)return;
-  Intent i=new Intent(this,AudioService.class);i.setAction(AudioService.ACTION_PLAY);i.putExtra("path",o.optString("path"));i.putExtra("name",o.optString("title",o.optString("name")));i.putExtra("artist",o.optString("artist",""));i.putExtra("duration",o.optLong("duration",0)*1000L);i.putExtra("output",getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("output","tablet"));i.putExtra("server",serverUrl);i.putExtra("token",apiToken);startService(i);
+  Intent i=new Intent(this,AudioService.class);i.setAction(AudioService.ACTION_PLAY);i.putExtra("path",o.optString("path"));i.putExtra("name",o.optString("title",o.optString("name")));i.putExtra("artist",o.optString("artist",""));i.putExtra("duration",o.optLong("duration",0)*1000L);i.putExtra("output",getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("output","tablet"));i.putExtra("server",serverUrl);i.putExtra("token",apiToken);startService(i);preloadHomeNextTrack(next);
  }
 
     private void loadHomeArtwork(String path) {
