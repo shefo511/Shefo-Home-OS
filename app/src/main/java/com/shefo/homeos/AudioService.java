@@ -68,7 +68,7 @@ public class AudioService extends Service {
             releasePlayer();
             save("loading",true);save("error","");
             if("server".equals(output))serverPlay();else tabletPlay();
-        }else if(ACTION_SET_OUTPUT.equals(action)){String next=intent.getStringExtra("output");if(next!=null){output=next;saveOutput(next);if("server".equals(next)){releasePlayer();releasePreload();serverPlayerReady=false;}else if("server".equals(getSharedPreferences(PREFS,MODE_PRIVATE).getString("output","tablet"))){serverPlayerReady=false;}}}
+        }else if(ACTION_SET_OUTPUT.equals(action)){String next=intent.getStringExtra("output");if(next!=null){String previous=output;output=next;saveOutput(next);if("server".equals(next)){releasePlayer();releasePreload();serverPlayerReady=false;}else if("server".equals(previous)){serverPlayerReady=false;}}}
         else if(ACTION_PAUSE.equals(action))pause();
         else if(ACTION_RESUME.equals(action))resume();
         else if(ACTION_SEEK.equals(action))seek(intent.getIntExtra("position",0));
