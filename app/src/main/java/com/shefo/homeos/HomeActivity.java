@@ -169,6 +169,7 @@ public class HomeActivity extends Activity {
     private long lastWeatherRefresh = 0;
     private volatile long serverClockOffsetMs = 0;
     private LinearLayout deviceGrid;
+    private TextView appleClimateCount,appleLightsCount,appleSecurityCount,appleSpeakersCount;
     private String serverUrl, apiToken;
     private long lastInteraction;
     private boolean ambient = false;
@@ -399,6 +400,13 @@ public class HomeActivity extends Activity {
         LinearLayout count=vertical();count.setPadding(dp(13),dp(10),dp(13),dp(8));count.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),18));
         count.addView(eyebrow("CONNECTED"));deviceCountText=text("— devices",17,WHITE);deviceCountText.setTypeface(Typeface.DEFAULT,Typeface.BOLD);count.addView(deviceCountText);
         categories.addView(gapCopy(),new LinearLayout.LayoutParams(dp(8),1));categories.addView(count,new LinearLayout.LayoutParams(0,-1,1));content.addView(categories,cp);
+        TextView categoriesTitle=eyebrow("CATEGORIES");categoriesTitle.setPadding(0,dp(2),0,dp(7));content.addView(categoriesTitle);
+        LinearLayout categoryRow=horizontal();
+        categoryRow.addView(appleCategory("Climate","❄",0),new LinearLayout.LayoutParams(0,dp(72),1));
+        categoryRow.addView(appleCategory("Lights","☼",1),new LinearLayout.LayoutParams(0,dp(72),1));
+        categoryRow.addView(appleCategory("Security","⌑",2),new LinearLayout.LayoutParams(0,dp(72),1));
+        categoryRow.addView(appleCategory("Speakers","♫",3),new LinearLayout.LayoutParams(0,dp(72),1));
+        content.addView(categoryRow);
         addHomeWidgets(content);
         LinearLayout section=horizontal();TextView fav=text("Favorites",20,WHITE);fav.setTypeface(Typeface.DEFAULT,Typeface.BOLD);section.addView(fav,new LinearLayout.LayoutParams(0,-2,1));
         TextView live=text("LIVE",9,GREEN);live.setTypeface(Typeface.DEFAULT,Typeface.BOLD);live.setPadding(dp(10),dp(6),dp(10),dp(6));live.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),20));section.addView(live);
@@ -409,6 +417,27 @@ public class HomeActivity extends Activity {
         setContentView(root);updateClock();
     }
 
+    private View appleCategory(String label,String glyph,int type){
+        LinearLayout tile=vertical();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(4),dp(6),dp(4),dp(5));
+        tile.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),16));
+        TextView icon=text(glyph,18,GREEN);icon.setGravity(Gravity.CENTER);tile.addView(icon);
+        TextView title=text(label,9,WHITE);title.setGravity(Gravity.CENTER);tile.addView(title);
+        TextView count=text("—",9,MUTED);count.setGravity(Gravity.CENTER);
+        if(type==0)appleClimateCount=count;else if(type==1)appleLightsCount=count;else if(type==2)appleSecurityCount=count;else appleSpeakersCount=count;
+        tile.addView(count);tile.setOnClickListener(v->startActivity(new Intent(this,DevicesActivity.class)));return tile;
+    }
+    private void updateAppleCategories(JSONArray devices){
+        if(appleClimateCount==null)return;
+        int[] counts=new int[4];
+        for(int i=0;i<devices.length();i++){JSONObject d=devices.optJSONObject(i);if(d==null)continue;
+            String k=(d.optString("icon","")+" "+d.optString("name","")).toLowerCase(Locale.US);
+            if(k.contains("ac")||k.contains("air")||k.contains("climate")||k.contains("fan")||k.contains("temp"))counts[0]++;
+            else if(k.contains("light")||k.contains("bulb")||k.contains("lamp"))counts[1]++;
+            else if(k.contains("door")||k.contains("lock")||k.contains("camera")||k.contains("security")||k.contains("motion")||k.contains("pir"))counts[2]++;
+            else if(k.contains("speaker")||k.contains("audio")||k.contains("tv")||k.contains("music"))counts[3]++;
+        }
+        appleClimateCount.setText(counts[0]+" items");appleLightsCount.setText(counts[1]+" items");appleSecurityCount.setText(counts[2]+" items");appleSpeakersCount.setText(counts[3]+" items");
+    }
     private View gapCopy(){View v=new View(this);return v;}
     private void addAppleNav(LinearLayout parent,String glyph,String label,Class<?> target,boolean selected){
         LinearLayout item=horizontal();item.setPadding(dp(9),dp(9),dp(6),dp(9));
@@ -422,7 +451,7 @@ public class HomeActivity extends Activity {
     private View statusCard(String title, String initial, boolean server) {
         LinearLayout card = vertical();
         card.setPadding(dp(15), dp(12), dp(15), dp(11));
-        card.setBackground(surface(PANEL, Color.rgb(37, 49, 40), 15));
+        card.setBackground(surface(PANEL, ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)), 15));
         card.addView(eyebrow(title));
         TextView value = text(initial, 17, WHITE);
         value.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -761,7 +790,7 @@ public class HomeActivity extends Activity {
     private View deviceCard(JSONObject device) {
         LinearLayout tile = vertical();
         tile.setPadding(dp(14), dp(12), dp(14), dp(11));
-        tile.setBackground(surface(PANEL_ALT, Color.rgb(42, 57, 44), 16));
+        tile.setBackground(surface(PANEL_ALT, ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)), ShefoTheme.radius(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0))));
 
         LinearLayout top = horizontal();
         TextView icon = text(deviceGlyph(device.optString("icon", "")), 22, GREEN);
