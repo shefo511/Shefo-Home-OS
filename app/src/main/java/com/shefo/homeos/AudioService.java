@@ -54,6 +54,7 @@ public class AudioService extends Service {
         String action=intent.getAction();
         if(ACTION_PLAY.equals(action)){
             path=intent.getStringExtra("path");name=intent.getStringExtra("name");
+            savedPosition=0;save("position",0);
             output=intent.getStringExtra("output");if(output==null)output="tablet";
             artist=intent.getStringExtra("artist");if(artist==null)artist="";
             declaredDuration=intent.getLongExtra("duration",0);
