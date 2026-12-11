@@ -24,10 +24,12 @@ import java.util.Collections;
 public class AudioService extends Service {
     public static final String PREFS="shefo_audio_state";
     public static final String ACTION_PLAY="play", ACTION_PAUSE="pause", ACTION_RESUME="resume",
-            ACTION_SEEK="seek", ACTION_STOP="stop";
+            ACTION_SEEK="seek", ACTION_STOP="stop", ACTION_PRELOAD="preload";
     private static final int NOTIFICATION_ID=731;
     private final IBinder binder=new LocalBinder();
-    private MediaPlayer player;
+    private MediaPlayer player, preloadedPlayer;
+    private String preloadedPath="";
+    private boolean preloadedReady=false;
     private String server, token, path="", name="", artist="", output="tablet";
     private long declaredDuration=0;
     private int savedPosition=0;
@@ -53,7 +55,8 @@ public class AudioService extends Service {
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         if(intent==null){if("true".equals(getSharedPreferences(PREFS,MODE_PRIVATE).getString("playing","false")))handler.postDelayed(()->resume(),700);return START_STICKY;}
         String action=intent.getAction();
-        if(ACTION_PLAY.equals(action)){
+        if(ACTION_PRELOAD.equals(action)){preload(intent);}
+        else if(ACTION_PLAY.equals(action)){
             path=intent.getStringExtra("path");name=intent.getStringExtra("name");
             savedPosition=0;save("position",0);
             output=intent.getStringExtra("output");if(output==null)output="tablet";
@@ -68,17 +71,49 @@ public class AudioService extends Service {
         return START_STICKY;
     }
 
+    private void preload(Intent intent){
+        String nextPath=intent.getStringExtra("path");
+        if(nextPath==null||nextPath.length()==0||nextPath.equals(path)||nextPath.equals(preloadedPath))return;
+        releasePreload();
+        String nextServer=intent.getStringExtra("server");if(nextServer!=null)server=nextServer;
+        String nextToken=intent.getStringExtra("token");if(nextToken!=null)token=nextToken;
+        try{
+            preloadedPath=nextPath;preloadedReady=false;preloadedPlayer=new MediaPlayer();
+            preloadedPlayer.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
+            String url=server+"/api/audio/stream?path="+URLEncoder.encode(nextPath,"UTF-8");
+            preloadedPlayer.setDataSource(this,Uri.parse(url),Collections.singletonMap("X-API-Token",token));
+            preloadedPlayer.setOnPreparedListener(mp->{preloadedReady=true;});
+            preloadedPlayer.setOnErrorListener((mp,w,e)->{releasePreload();return true;});
+            preloadedPlayer.prepareAsync();
+        }catch(Exception e){releasePreload();}
+    }
+
+    private void releasePreload(){
+        if(preloadedPlayer!=null){try{preloadedPlayer.reset();}catch(Exception ignored){}try{preloadedPlayer.release();}catch(Exception ignored){}}
+        preloadedPlayer=null;preloadedPath="";preloadedReady=false;
+    }
+
+    private void attachPlaybackListeners(MediaPlayer mp){
+        mp.setOnCompletionListener(done->{save("position",0);save("playing",false);save("loading",false);handler.removeCallbacks(ticker);stopForeground(true);stopSelf();});
+        mp.setOnErrorListener((failed,w,e)->{save("playing",false);save("loading",false);save("error","MediaPlayer error "+w+"/"+e);stopForeground(true);return true;});
+    }
+
     private void tabletPlay(){
         try{
-            releasePlayer();startForeground(NOTIFICATION_ID,notification());save("loading",true);save("playing",false);save("error","");player=new MediaPlayer();player.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
-            String url=server+"/api/audio/stream?path="+URLEncoder.encode(path,"UTF-8");
-            player.setDataSource(this,Uri.parse(url),Collections.singletonMap("X-API-Token",token));
-            player.setOnPreparedListener(mp->{if(savedPosition>0)try{mp.seekTo(savedPosition);}catch(Exception ignored){}mp.start();savedPosition=0;startForeground(NOTIFICATION_ID,notification());publishState();});
-            player.setOnCompletionListener(mp->{save("position",0);save("playing",false);save("loading",false);handler.removeCallbacks(ticker);stopForeground(true);stopSelf();});
-            player.setOnErrorListener((mp,w,e)->{save("playing",false);save("loading",false);save("error","MediaPlayer error "+w+"/"+e);stopForeground(true);return true;});
-            player.prepareAsync();save("path",path);save("name",name);save("artist",artist);save("output",output);save("duration",declaredDuration);
+            startForeground(NOTIFICATION_ID,notification());save("loading",true);save("playing",false);save("error","");
+            if(preloadedPlayer!=null&&preloadedReady&&path.equals(preloadedPath)){
+                releasePlayer();player=preloadedPlayer;preloadedPlayer=null;preloadedPath="";preloadedReady=false;
+                attachPlaybackListeners(player);player.start();save("loading",false);save("playing",true);publishState();
+            }else{
+                releasePreload();releasePlayer();player=new MediaPlayer();player.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
+                String url=server+"/api/audio/stream?path="+URLEncoder.encode(path,"UTF-8");
+                player.setDataSource(this,Uri.parse(url),Collections.singletonMap("X-API-Token",token));
+                player.setOnPreparedListener(mp->{if(savedPosition>0)try{mp.seekTo(savedPosition);}catch(Exception ignored){}attachPlaybackListeners(mp);mp.start();savedPosition=0;startForeground(NOTIFICATION_ID,notification());publishState();});
+                player.prepareAsync();
+            }
+            save("path",path);save("name",name);save("artist",artist);save("output",output);save("duration",declaredDuration);
             handler.removeCallbacks(ticker);handler.post(ticker);
-        }catch(Exception e){save("error",e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());save("loading",false);save("playing",false);stopForeground(true);releasePlayer();}
+        }catch(Exception e){save("error",e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());save("loading",false);save("playing",false);stopForeground(true);releasePlayer();releasePreload();}
     }
 
     private void serverPlay(){
@@ -137,5 +172,5 @@ public class AudioService extends Service {
         if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");OutputStream o=c.getOutputStream();o.write(body.toString().getBytes("UTF-8"));o.close();}
         int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);c.disconnect();
     }
-    @Override public void onDestroy(){handler.removeCallbacks(ticker);releasePlayer();super.onDestroy();}
+    @Override public void onDestroy(){handler.removeCallbacks(ticker);releasePlayer();releasePreload();super.onDestroy();}
 }
