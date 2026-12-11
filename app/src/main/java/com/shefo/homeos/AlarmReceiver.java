@@ -1,47 +1,14 @@
 package com.shefo.homeos;
-
-import android.app.AlarmManager;
-import android.app.Notification;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.media.RingtoneManager;
-import android.net.Uri;
-import android.os.Build;
-import org.json.JSONArray;
-import org.json.JSONObject;
-
-public class AlarmReceiver extends BroadcastReceiver {
-    private static final String ACTION_ALARM="com.shefo.homeos.ACTION_ALARM";
-    private static PendingIntent pending(Context context,long id){
-        Intent intent=new Intent(context,AlarmReceiver.class);intent.setAction(ACTION_ALARM);intent.setData(Uri.parse("shefo://alarm/"+id));intent.putExtra("alarm_id",id);
-        return PendingIntent.getBroadcast(context,(int)(id&0x7fffffff),intent,PendingIntent.FLAG_UPDATE_CURRENT);
-    }
-    public static void schedule(Context context,JSONObject item){
-        long id=item.optLong("id"),when=item.optLong("time");if(id==0||when<=0)return;
-        AlarmManager manager=(AlarmManager)context.getSystemService(Context.ALARM_SERVICE);
-        PendingIntent operation=pending(context,id);
-        if(Build.VERSION.SDK_INT>=19)manager.setExact(AlarmManager.RTC_WAKEUP,when,operation);else manager.set(AlarmManager.RTC_WAKEUP,when,operation);
-    }
-    public static void cancel(Context context,long id){
-        AlarmManager manager=(AlarmManager)context.getSystemService(Context.ALARM_SERVICE);PendingIntent operation=pending(context,id);manager.cancel(operation);operation.cancel();
-    }
-    @Override public void onReceive(Context context,Intent intent){
-        if(Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())){restore(context);return;}
-        long id=intent.getLongExtra("alarm_id",0);
-        Notification.Builder builder=new Notification.Builder(context).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("Shefo Home alarm").setContentText("Your scheduled alarm is due.").setAutoCancel(true).setWhen(System.currentTimeMillis()).setVibrate(new long[]{0,500,250,500});
-        Uri sound=RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);if(sound==null)sound=RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);if(sound!=null)builder.setSound(sound);
-        Intent open=new Intent(context,HomeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent tap=PendingIntent.getActivity(context,(int)(id&0x7fffffff),open,PendingIntent.FLAG_UPDATE_CURRENT);builder.setContentIntent(tap);
-        NotificationManager manager=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);manager.notify((int)(id&0x7fffffff),builder.build());
-        removeFired(context,id);
-    }
-    private void restore(Context context){
-        try{JSONArray items=new JSONArray(context.getSharedPreferences("shefo_alarms",Context.MODE_PRIVATE).getString("items","[]"));long now=System.currentTimeMillis();for(int i=0;i<items.length();i++){JSONObject item=items.optJSONObject(i);if(item!=null&&item.optLong("time")>now)schedule(context,item);}}catch(Exception ignored){}
-    }
-    private void removeFired(Context context,long id){
-        try{JSONArray old=new JSONArray(context.getSharedPreferences("shefo_alarms",Context.MODE_PRIVATE).getString("items","[]"));JSONArray next=new JSONArray();for(int i=0;i<old.length();i++){JSONObject item=old.optJSONObject(i);if(item!=null&&item.optLong("id")!=id)next.put(item);}context.getSharedPreferences("shefo_alarms",Context.MODE_PRIVATE).edit().putString("items",next.toString()).apply();}catch(Exception ignored){}
-    }
+import android.app.*;import android.content.*;import android.media.RingtoneManager;import android.net.Uri;import android.os.Build;import org.json.*;import java.io.*;import java.net.*;
+public class AlarmReceiver extends BroadcastReceiver{
+ private static final String ACTION_ALARM="com.shefo.homeos.ACTION_ALARM",ACTION_STOP="com.shefo.homeos.ACTION_STOP_ALARM";
+ private static PendingIntent pending(Context c,long id){Intent i=new Intent(c,AlarmReceiver.class);i.setAction(ACTION_ALARM);i.setData(Uri.parse("shefo://alarm/"+id));i.putExtra("alarm_id",id);return PendingIntent.getBroadcast(c,(int)(id&0x7fffffff),i,PendingIntent.FLAG_UPDATE_CURRENT);}
+ public static void schedule(Context c,JSONObject o){long id=o.optLong("id"),when=o.optLong("time");if(id==0||when<=0)return;AlarmManager m=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);PendingIntent p=pending(c,id);if(Build.VERSION.SDK_INT>=19)m.setExact(AlarmManager.RTC_WAKEUP,when,p);else m.set(AlarmManager.RTC_WAKEUP,when,p);}
+ public static void cancel(Context c,long id){AlarmManager m=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);PendingIntent p=pending(c,id);m.cancel(p);p.cancel();}
+ private static PendingIntent stopPending(Context c,long id){Intent i=new Intent(c,AlarmReceiver.class);i.setAction(ACTION_STOP);i.putExtra("alarm_id",id);return PendingIntent.getBroadcast(c,(int)((id+17)&0x7fffffff),i,PendingIntent.FLAG_UPDATE_CURRENT);}
+ public void onReceive(Context c,Intent i){if(i==null)return;if(ACTION_STOP.equals(i.getAction())){stopAlarm(c,i.getLongExtra("alarm_id",0));return;}if(Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())){restore(c);return;}long id=i.getLongExtra("alarm_id",0);boolean server="server".equals(c.getSharedPreferences("shefo_audio_routing",0).getString("output","tablet"));if(server)serverRequest(c,"/api/audio/alarm/start");Notification.Builder b=new Notification.Builder(c).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("Shefo Home alarm").setContentText("Your scheduled alarm is due.").setAutoCancel(false).setOngoing(true).setWhen(System.currentTimeMillis()).setVibrate(new long[]{0,500,250,500});if(!server){Uri sound=RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);if(sound==null)sound=RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);if(sound!=null)b.setSound(sound);}Intent open=new Intent(c,AlarmActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);b.setContentIntent(PendingIntent.getActivity(c,(int)(id&0x7fffffff),open,PendingIntent.FLAG_UPDATE_CURRENT));b.addAction(android.R.drawable.ic_menu_close_clear_cancel,"STOP",stopPending(c,id));((NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE)).notify((int)(id&0x7fffffff),b.build());removeFired(c,id);}
+ private static void stopAlarm(Context c,long id){((NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel((int)(id&0x7fffffff));if("server".equals(c.getSharedPreferences("shefo_audio_routing",0).getString("output","tablet")))serverRequest(c,"/api/audio/alarm/stop");}
+ private static void serverRequest(Context c,String path){new Thread(()->{HttpURLConnection x=null;try{SharedPreferences p=c.getSharedPreferences("HomeActivity",0);String s=p.getString("server","http://192.168.100.5:8001"),t=p.getString("api_token","");x=(HttpURLConnection)new URL(s+path).openConnection();x.setConnectTimeout(4000);x.setReadTimeout(5000);x.setRequestMethod("POST");x.setRequestProperty("X-API-Token",t);x.setRequestProperty("Content-Type","application/json");x.setDoOutput(true);x.getOutputStream().write("{}".getBytes("UTF-8"));x.getResponseCode();}catch(Exception ignored){}finally{if(x!=null)x.disconnect();}},"shefo-server-alarm").start();}
+ private void restore(Context c){try{JSONArray a=new JSONArray(c.getSharedPreferences("shefo_alarms",0).getString("items","[]"));long now=System.currentTimeMillis();for(int n=0;n<a.length();n++){JSONObject o=a.optJSONObject(n);if(o!=null&&o.optLong("time")>now)schedule(c,o);}}catch(Exception ignored){}}
+ private void removeFired(Context c,long id){try{JSONArray a=new JSONArray(c.getSharedPreferences("shefo_alarms",0).getString("items","[]")),b=new JSONArray();for(int n=0;n<a.length();n++){JSONObject o=a.optJSONObject(n);if(o!=null&&o.optLong("id")!=id)b.put(o);}c.getSharedPreferences("shefo_alarms",0).edit().putString("items",b.toString()).apply();}catch(Exception ignored){}}
 }
