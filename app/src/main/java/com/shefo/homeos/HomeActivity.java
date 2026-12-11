@@ -17,6 +17,9 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.SeekBar;
+import android.graphics.BitmapFactory;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -156,6 +159,10 @@ public class HomeActivity extends Activity {
     private final Handler handler = new Handler();
     private TextView connectionText, espText, devicesText, timersText;
     private TextView clockText, dateText, deviceCountText, timerCountText, deviceListText, infoText;
+    private TextView homeTrackName, homeTrackArtist, homeVolumeText, homePlayButton;
+    private ImageView homeAlbumArt;
+    private SeekBar homeVolumeSlider, homeTrackProgress;
+    private String lastHomeArtPath = "";
     private LinearLayout deviceGrid;
     private String serverUrl, apiToken;
     private long lastInteraction;
@@ -166,6 +173,8 @@ public class HomeActivity extends Activity {
         @Override public void run() {
             updateClock();
             refreshCore();
+            refreshHomeAudio();
+            refreshMasterVolume();
             if (System.currentTimeMillis() - lastInteraction >= 3 * 60 * 1000L && !ambient) setAmbient(true);
             handler.postDelayed(this, REFRESH_MS);
         }
@@ -256,6 +265,13 @@ public class HomeActivity extends Activity {
         audioParams.leftMargin = dp(10);
         header.addView(audioButton, audioParams);
         audioButton.setOnClickListener(v -> startActivity(new Intent(HomeActivity.this, AudioActivity.class)));
+        TextView devicesButton = text("⌂", 23, GREEN);
+        devicesButton.setGravity(Gravity.CENTER);
+        devicesButton.setBackground(surface(PANEL, Color.rgb(43, 57, 46), 16));
+        LinearLayout.LayoutParams devicesParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+        devicesParams.leftMargin = dp(8);
+        header.addView(devicesButton, devicesParams);
+        devicesButton.setOnClickListener(v -> startActivity(new Intent(HomeActivity.this, DevicesActivity.class)));
 
 
         TextView settings = text("⚙", 23, GREEN);
@@ -280,6 +296,7 @@ public class HomeActivity extends Activity {
         statusRow.addView(gap, new LinearLayout.LayoutParams(dp(10), 1));
         statusRow.addView(statusCard("ESP8266", "WAITING…", false), new LinearLayout.LayoutParams(0, dp(82), 1));
         root.addView(statusRow);
+        addHomeWidgets(root);
 
         LinearLayout summary = horizontal();
         summary.setPadding(0, dp(17), 0, dp(13));
@@ -825,10 +842,178 @@ public class HomeActivity extends Activity {
         });
     }
 
+
+    private void addHomeWidgets(LinearLayout root) {
+        LinearLayout widgets = horizontal();
+        LinearLayout music = vertical();
+        music.setPadding(dp(12), dp(9), dp(12), dp(9));
+        music.setBackground(surface(PANEL, Color.rgb(43,57,46), 16));
+        LinearLayout.LayoutParams musicLp = new LinearLayout.LayoutParams(0, dp(94), 1.35f);
+        musicLp.topMargin = dp(10);
+        widgets.addView(music, musicLp);
+
+        LinearLayout musicTop = horizontal();
+        homeAlbumArt = new ImageView(this);
+        homeAlbumArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        homeAlbumArt.setImageResource(android.R.drawable.ic_media_play);
+        musicTop.addView(homeAlbumArt, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        LinearLayout trackInfo = vertical();
+        trackInfo.setPadding(dp(9), 0, dp(4), 0);
+        homeTrackName = text("Nothing playing", 13, WHITE);
+        homeTrackName.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        homeTrackName.setSingleLine(true);
+        homeTrackArtist = text("Your music will appear here", 10, MUTED);
+        homeTrackArtist.setSingleLine(true);
+        trackInfo.addView(homeTrackName);
+        trackInfo.addView(homeTrackArtist);
+        musicTop.addView(trackInfo, new LinearLayout.LayoutParams(0, -2, 1));
+        homePlayButton = text("▶", 18, GREEN);
+        homePlayButton.setGravity(Gravity.CENTER);
+        musicTop.addView(homePlayButton, new LinearLayout.LayoutParams(dp(38), dp(42)));
+        homePlayButton.setOnClickListener(v -> toggleHomePlayback());
+        music.setOnClickListener(v -> startActivity(new Intent(HomeActivity.this, AudioActivity.class)));
+        musicTop.setOnClickListener(v -> startActivity(new Intent(HomeActivity.this, AudioActivity.class)));
+        music.addView(musicTop, new LinearLayout.LayoutParams(-1, 0, 1));
+        homeTrackProgress = new SeekBar(this);
+        homeTrackProgress.setMax(1000);
+        homeTrackProgress.setPadding(0, 0, 0, 0);
+        homeTrackProgress.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar b, int p, boolean user) {}
+            public void onStartTrackingTouch(SeekBar b) {}
+            public void onStopTrackingTouch(SeekBar b) {
+                android.content.Intent i = new android.content.Intent(HomeActivity.this, AudioService.class);
+                i.setAction(AudioService.ACTION_SEEK);
+                i.putExtra("position", (int)(homeTrackDuration() * b.getProgress() / 1000f));
+                startService(i);
+            }
+        });
+        music.addView(homeTrackProgress, new LinearLayout.LayoutParams(-1, dp(15)));
+
+        LinearLayout vol = vertical();
+        vol.setPadding(dp(12), dp(10), dp(12), dp(8));
+        vol.setBackground(surface(PANEL, Color.rgb(43,57,46), 16));
+        LinearLayout.LayoutParams volLp = new LinearLayout.LayoutParams(0, dp(94), 1);
+        volLp.leftMargin = dp(9);
+        volLp.topMargin = dp(10);
+        widgets.addView(vol, volLp);
+        LinearLayout volumeHeader = horizontal();
+        TextView volumeTitle = eyebrow("SERVER MASTER");
+        volumeHeader.addView(volumeTitle, new LinearLayout.LayoutParams(0, -2, 1));
+        homeVolumeText = text("—%", 12, GREEN);
+        volumeHeader.addView(homeVolumeText);
+        vol.addView(volumeHeader);
+        homeVolumeSlider = new SeekBar(this);
+        homeVolumeSlider.setMax(100);
+        vol.addView(homeVolumeSlider, new LinearLayout.LayoutParams(-1, dp(38)));
+        homeVolumeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar b, int p, boolean user) {
+                if (user) homeVolumeText.setText(p + "%");
+            }
+            public void onStartTrackingTouch(SeekBar b) {}
+            public void onStopTrackingTouch(SeekBar b) { setMasterVolume(b.getProgress()); }
+        });
+        TextView caption = text("ALSA OUTPUT LEVEL", 9, MUTED);
+        vol.addView(caption);
+        root.addView(widgets);
+    }
+
+    private long homeTrackDuration() {
+        try { return Long.parseLong(getSharedPreferences(AudioService.PREFS, MODE_PRIVATE).getString("duration", "0")); }
+        catch (Exception e) { return 0; }
+    }
+
+    private void refreshHomeAudio() {
+        try {
+            android.content.SharedPreferences p = getSharedPreferences(AudioService.PREFS, MODE_PRIVATE);
+            String name = p.getString("name", "");
+            String artist = p.getString("artist", "");
+            String path = p.getString("path", "");
+            long position = Long.parseLong(p.getString("position", "0"));
+            long duration = Long.parseLong(p.getString("duration", "0"));
+            boolean playing = "true".equals(p.getString("playing", "false"));
+            homeTrackName.setText(name.length() == 0 ? "Nothing playing" : name);
+            homeTrackArtist.setText(artist.length() == 0 ? (playing ? "NOW PLAYING" : "LAST PLAYED") : artist);
+            homePlayButton.setText(playing ? "Ⅱ" : "▶");
+            if (duration > 0) homeTrackProgress.setProgress((int)Math.min(1000, position * 1000 / duration));
+            if (path.length() > 0 && !path.equals(lastHomeArtPath)) {
+                lastHomeArtPath = path;
+                loadHomeArtwork(path);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void loadHomeArtwork(String path) {
+        new Thread(() -> {
+            HttpURLConnection c = null;
+            try {
+                String encoded = java.net.URLEncoder.encode(path, "UTF-8");
+                c = (HttpURLConnection)new URL(serverUrl + "/api/audio/art?path=" + encoded).openConnection();
+                c.setConnectTimeout(5000); c.setReadTimeout(7000);
+                c.setRequestProperty("X-API-Token", apiToken);
+                final android.graphics.Bitmap bitmap = BitmapFactory.decodeStream(c.getInputStream());
+                runOnUiThread(() -> { if (bitmap != null) homeAlbumArt.setImageBitmap(bitmap); });
+            } catch (Exception ignored) {
+                runOnUiThread(() -> homeAlbumArt.setImageResource(android.R.drawable.ic_media_play));
+            } finally { if (c != null) c.disconnect(); }
+        }, "shefo-home-art").start();
+    }
+
+    private void toggleHomePlayback() {
+        android.content.SharedPreferences p = getSharedPreferences(AudioService.PREFS, MODE_PRIVATE);
+        String playing = p.getString("playing", "false");
+        android.content.Intent i = new android.content.Intent(this, AudioService.class);
+        i.setAction("true".equals(playing) ? AudioService.ACTION_PAUSE : AudioService.ACTION_RESUME);
+        startService(i);
+    }
+
+    private void refreshMasterVolume() {
+        new Thread(() -> {
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection)new URL(serverUrl + "/api/audio/settings").openConnection();
+                c.setConnectTimeout(2500); c.setReadTimeout(2500);
+                c.setRequestProperty("X-API-Token", apiToken);
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), "UTF-8"));
+                StringBuilder body = new StringBuilder(); String line;
+                while ((line = r.readLine()) != null) body.append(line);
+                r.close();
+                int value = new JSONObject(body.toString()).optInt("volume", 0);
+                runOnUiThread(() -> {
+                    if (!homeVolumeSlider.isPressed() && homeVolumeSlider.getProgress() != value) homeVolumeSlider.setProgress(value);
+                    homeVolumeText.setText(value + "%");
+                });
+            } catch (Exception ignored) {} finally { if (c != null) c.disconnect(); }
+        }, "shefo-master-volume").start();
+    }
+
+    private void setMasterVolume(int value) {
+        new Thread(() -> {
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection)new URL(serverUrl + "/api/audio/volume").openConnection();
+                c.setConnectTimeout(4000); c.setReadTimeout(4000);
+                c.setRequestMethod("POST"); c.setDoOutput(true);
+                c.setRequestProperty("X-API-Token", apiToken);
+                c.setRequestProperty("Content-Type", "application/json");
+                byte[] payload = new JSONObject().put("volume", value).toString().getBytes("UTF-8");
+                c.getOutputStream().write(payload);
+                int code = c.getResponseCode();
+                if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(this, "Volume update failed: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+            } finally { if (c != null) c.disconnect(); }
+        }, "shefo-volume-set").start();
+    }
+
     private void updateClock() {
         Date now = new Date();
-        clockText.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(now));
-        dateText.setText(new SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now));
+        java.util.TimeZone cairo = java.util.TimeZone.getTimeZone("Africa/Cairo");
+        SimpleDateFormat timeFormat = new SimpleDateFormat("h:mm a", Locale.US);
+        timeFormat.setTimeZone(cairo);
+        SimpleDateFormat dateFormat = new SimpleDateFormat("EEEE, d MMMM", Locale.US);
+        dateFormat.setTimeZone(cairo);
+        clockText.setText(timeFormat.format(now));
+        dateText.setText(dateFormat.format(now));
     }
 
     private void setAmbient(boolean enabled) {
