@@ -28,7 +28,7 @@ jobs:
           from pathlib import Path
           for name in ('NotoSansArabic-Regular.ttf', 'NotoSansArabic-Bold.ttf'):
               data = (Path('app/src/main/assets/fonts') / name).read_bytes()
-              assert data[:4] == b'\\x00\\x01\\x00\\x00', f'{name} is not a valid TrueType font'
+              assert data[:4] == bytes((0, 1, 0, 0)), f'{name} is not a valid TrueType font'
               assert len(data) > 100_000, f'{name} looks incomplete'
           PY
 
