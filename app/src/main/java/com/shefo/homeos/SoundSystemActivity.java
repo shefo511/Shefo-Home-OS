@@ -20,7 +20,7 @@ public class SoundSystemActivity extends Activity {
     private int BG,PANEL,ALT,WHITE,MUTED,ACCENT;
     private String server,token,selected="balanced";
     private TextView status;
-    private final Map<String,TextView> tiles=new HashMap<>();
+    private final Map<String,LinearLayout> tiles=new HashMap<>();
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);int[] p=ShefoTheme.colors(this);BG=p[0];PANEL=p[1];ALT=p[2];WHITE=p[3];MUTED=p[4];ACCENT=p[5];server=getSharedPreferences("HomeActivity",MODE_PRIVATE).getString("server","http://192.168.100.5:8001");token=getSharedPreferences("HomeActivity",MODE_PRIVATE).getString("api_token","");build();load();}
     private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable shape(int color,int stroke,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(ShefoTheme.cornerRadius(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0),radius)));if(stroke!=Color.TRANSPARENT)d.setStroke(dp(1),stroke);return d;}
@@ -38,7 +38,7 @@ public class SoundSystemActivity extends Activity {
         TextView foot=text("For best results select Server speakers in Music. Presets avoid extreme boosts to keep playback clean and reduce clipping.",10,MUTED);foot.setPadding(dp(3),dp(9),dp(3),0);root.addView(foot);setContentView(root);root.setAlpha(0f);root.animate().alpha(1f).setDuration(160).start();
     }
     private void addPreset(LinearLayout row,int i){String id=IDS[i];LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);tile.setGravity(Gravity.CENTER_VERTICAL);tile.setPadding(dp(11),dp(7),dp(9),dp(6));tile.setBackground(shape(ALT,Color.TRANSPARENT,13));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=dp(3);p.rightMargin=dp(3);row.addView(tile,p);TextView name=text(NAMES[i],12,WHITE);name.setTypeface(ShefoTypography.get(this,Typeface.BOLD));tile.addView(name);TextView desc=text(DESC[i],9,MUTED);desc.setMaxLines(1);tile.addView(desc);tiles.put(id,tile);tile.setOnClickListener(v->apply(id));}
-    private void paint(){for(String id:tiles.keySet()){TextView t=tiles.get(id);t.setBackground(shape(ALT,id.equals(selected)?ACCENT:Color.TRANSPARENT,13));}}
+    private void paint(){for(String id:tiles.keySet()){LinearLayout t=tiles.get(id);t.setBackground(shape(ALT,id.equals(selected)?ACCENT:Color.TRANSPARENT,13));}}
     private void load(){new Thread(()->{try{JSONObject o=get("/api/audio/sound");selected=o.optString("preset","balanced");runOnUiThread(()->{paint();status.setText("ACTIVE  ·  "+selected.toUpperCase(Locale.US));});}catch(Exception e){runOnUiThread(()->status.setText("SERVER OFFLINE"));}},"shefo-sound-load").start();}
     private void apply(String id){status.setText("APPLYING…");new Thread(()->{try{JSONObject body=new JSONObject();body.put("preset",id);JSONObject result=post("/api/audio/sound",body.toString());selected=result.optString("preset",id);runOnUiThread(()->{paint();status.setText("ACTIVE  ·  "+selected.toUpperCase(Locale.US));Toast.makeText(this,"Sound profile applied",Toast.LENGTH_SHORT).show();});}catch(Exception e){runOnUiThread(()->{status.setText("NOT APPLIED");Toast.makeText(this,"Could not apply profile: "+e.getMessage(),Toast.LENGTH_LONG).show();});}},"shefo-sound-apply").start();}
     private JSONObject get(String path)throws Exception{return request("GET",path,null);}
