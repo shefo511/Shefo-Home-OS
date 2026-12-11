@@ -34,7 +34,7 @@ public class DevicesActivity extends Activity {
     private LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private void build(){
         LinearLayout root=col();root.setPadding(dp(22),dp(14),dp(22),dp(12));java.io.File wallpaper=new java.io.File(getFilesDir(),"shefo-wallpaper.jpg");
-        if(wallpaper.isFile()){android.graphics.Bitmap bm=android.graphics.BitmapFactory.decodeFile(wallpaper.getAbsolutePath());if(bm!=null){android.graphics.drawable.BitmapDrawable d=new android.graphics.drawable.BitmapDrawable(getResources(),bm);d.setAlpha(118);root.setBackground(d);}else ShefoTheme.applyBackground(this,root);}else root.setBackgroundColor(BG);
+        if(wallpaper.isFile()){android.graphics.Bitmap bm=android.graphics.BitmapFactory.decodeFile(wallpaper.getAbsolutePath());if(bm!=null){android.graphics.drawable.BitmapDrawable d=new android.graphics.drawable.BitmapDrawable(getResources(),bm);d.setAlpha(118);root.setBackground(d);}else ShefoTheme.applyBackground(this,root);}else ShefoTheme.applyBackground(this,root);
         LinearLayout header=row();TextView back=text("‹",35,GREEN);back.setGravity(Gravity.CENTER);header.addView(back,new LinearLayout.LayoutParams(dp(42),dp(46)));back.setOnClickListener(v->finish());
         LinearLayout title=col();TextView h=text("Devices",25,WHITE);h.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.addView(h);TextView sub=text("SHEFO  /  HOME CONTROL",10,MUTED);title.addView(sub);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         TextView refresh=text("↻",25,GREEN);refresh.setGravity(Gravity.CENTER);header.addView(refresh,new LinearLayout.LayoutParams(dp(44),dp(44)));refresh.setOnClickListener(v->load());root.addView(header);
