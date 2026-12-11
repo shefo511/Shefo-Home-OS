@@ -163,6 +163,8 @@ public class HomeActivity extends Activity {
     private ImageView homeAlbumArt;
     private SeekBar homeVolumeSlider, homeTrackProgress;
     private String lastHomeArtPath = "";
+    private TextView weatherCityText, weatherTempText, weatherConditionText;
+    private long lastWeatherRefresh = 0;
     private LinearLayout deviceGrid;
     private String serverUrl, apiToken;
     private long lastInteraction;
@@ -175,6 +177,7 @@ public class HomeActivity extends Activity {
             refreshCore();
             refreshHomeAudio();
             refreshMasterVolume();
+            refreshWeather();
             if (System.currentTimeMillis() - lastInteraction >= 3 * 60 * 1000L && !ambient) setAmbient(true);
             handler.postDelayed(this, REFRESH_MS);
         }
@@ -854,7 +857,7 @@ public class HomeActivity extends Activity {
         LinearLayout music = vertical();
         music.setPadding(dp(12), dp(9), dp(12), dp(9));
         music.setBackground(surface(PANEL, Color.rgb(43,57,46), 16));
-        LinearLayout.LayoutParams musicLp = new LinearLayout.LayoutParams(0, dp(94), 1.35f);
+        LinearLayout.LayoutParams musicLp = new LinearLayout.LayoutParams(0, dp(94), 1.2f);
         musicLp.topMargin = dp(10);
         widgets.addView(music, musicLp);
 
@@ -920,6 +923,25 @@ public class HomeActivity extends Activity {
         });
         TextView caption = text("ALSA OUTPUT LEVEL", 9, MUTED);
         vol.addView(caption);
+
+        LinearLayout weather = vertical();
+        weather.setPadding(dp(10), dp(9), dp(10), dp(8));
+        weather.setBackground(surface(PANEL, Color.rgb(43,57,46), 16));
+        LinearLayout.LayoutParams weatherLp = new LinearLayout.LayoutParams(0, dp(94), 0.85f);
+        weatherLp.leftMargin = dp(9);
+        weatherLp.topMargin = dp(10);
+        widgets.addView(weather, weatherLp);
+        weather.addView(eyebrow("WEATHER"));
+        weatherCityText = text("SET CITY", 10, MUTED);
+        weatherCityText.setSingleLine(true);
+        weather.addView(weatherCityText);
+        weatherTempText = text("—°", 24, WHITE);
+        weatherTempText.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        weather.addView(weatherTempText);
+        weatherConditionText = text("Set location in settings", 9, MUTED);
+        weatherConditionText.setSingleLine(true);
+        weather.addView(weatherConditionText);
+        weather.setOnClickListener(v -> startActivityForResult(new Intent(HomeActivity.this, UiSettingsActivity.class), 77));
         root.addView(widgets);
     }
 
@@ -1039,10 +1061,80 @@ public class HomeActivity extends Activity {
         }
     }
 
+
+    private void refreshWeather() {
+        long now = System.currentTimeMillis();
+        if (now - lastWeatherRefresh < 15 * 60 * 1000L) return;
+        lastWeatherRefresh = now;
+        String city = getSharedPreferences("shefo_ui_prefs", MODE_PRIVATE).getString("weather_city", "").trim();
+        if (city.length() == 0) {
+            weatherCityText.setText("SET CITY");
+            weatherTempText.setText("—°");
+            weatherConditionText.setText("Open UI settings");
+            return;
+        }
+        new Thread(() -> {
+            HttpURLConnection c = null;
+            try {
+                String geoUrl = "https://geocoding-api.open-meteo.com/v1/search?count=1&name="
+                        + java.net.URLEncoder.encode(city, "UTF-8");
+                c = (HttpURLConnection)new URL(geoUrl).openConnection();
+                c.setConnectTimeout(7000); c.setReadTimeout(7000);
+                if (c instanceof javax.net.ssl.HttpsURLConnection)
+                    ((javax.net.ssl.HttpsURLConnection)c).setSSLSocketFactory(tls12SocketFactory());
+                JSONObject geo = new JSONObject(readConnection(c));
+                JSONArray results = geo.optJSONArray("results");
+                if (results == null || results.length() == 0) throw new Exception("City not found");
+                JSONObject place = results.getJSONObject(0);
+                double lat = place.getDouble("latitude"), lon = place.getDouble("longitude");
+                c = (HttpURLConnection)new URL("https://api.open-meteo.com/v1/forecast?latitude=" + lat
+                        + "&longitude=" + lon + "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=Africa%2FCairo").openConnection();
+                c.setConnectTimeout(7000); c.setReadTimeout(7000);
+                if (c instanceof javax.net.ssl.HttpsURLConnection)
+                    ((javax.net.ssl.HttpsURLConnection)c).setSSLSocketFactory(tls12SocketFactory());
+                JSONObject forecast = new JSONObject(readConnection(c));
+                JSONObject current = forecast.optJSONObject("current");
+                if (current == null) throw new Exception("Weather unavailable");
+                final String cityName = place.optString("name", city);
+                final String temp = Math.round(current.optDouble("temperature_2m")) + "°";
+                final String condition = weatherDescription(current.optInt("weather_code"))
+                        + "  ·  " + current.optInt("relative_humidity_2m") + "% humidity";
+                runOnUiThread(() -> {
+                    weatherCityText.setText(cityName.toUpperCase(Locale.US));
+                    weatherTempText.setText(temp);
+                    weatherConditionText.setText(condition);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> weatherConditionText.setText("Weather unavailable"));
+            } finally { if (c != null) c.disconnect(); }
+        }, "shefo-weather").start();
+    }
+
+    private String readConnection(HttpURLConnection c) throws Exception {
+        int code = c.getResponseCode();
+        if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
+        BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+        StringBuilder b = new StringBuilder(); String line;
+        while ((line = r.readLine()) != null) b.append(line);
+        r.close(); c.disconnect(); return b.toString();
+    }
+
+    private String weatherDescription(int code) {
+        if (code == 0) return "Clear sky";
+        if (code <= 3) return "Partly cloudy";
+        if (code == 45 || code == 48) return "Fog";
+        if (code >= 51 && code <= 67) return "Drizzle / rain";
+        if (code >= 71 && code <= 77) return "Snow";
+        if (code >= 80 && code <= 82) return "Rain showers";
+        if (code >= 95) return "Thunderstorm";
+        return "Cloudy";
+    }
+
     private void updateClock() {
         Date now = new Date();
         java.util.TimeZone cairo = java.util.TimeZone.getTimeZone("Africa/Cairo");
-        SimpleDateFormat timeFormat = new SimpleDateFormat("h:mm a", Locale.US);
+        boolean twelveHour = getSharedPreferences("shefo_ui_prefs", MODE_PRIVATE).getBoolean("12h", true);
+        SimpleDateFormat timeFormat = new SimpleDateFormat(twelveHour ? "h:mm a" : "HH:mm", Locale.US);
         timeFormat.setTimeZone(cairo);
         SimpleDateFormat dateFormat = new SimpleDateFormat("EEEE, d MMMM", Locale.US);
         dateFormat.setTimeZone(cairo);
