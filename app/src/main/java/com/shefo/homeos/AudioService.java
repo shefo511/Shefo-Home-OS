@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.IBinder;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import org.json.JSONObject;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -50,7 +51,7 @@ public class AudioService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent,int flags,int startId){
-        if(intent==null)return START_STICKY;
+        if(intent==null){if("true".equals(getSharedPreferences(PREFS,MODE_PRIVATE).getString("playing","false")))handler.postDelayed(()->resume(),700);return START_STICKY;}
         String action=intent.getAction();
         if(ACTION_PLAY.equals(action)){
             path=intent.getStringExtra("path");name=intent.getStringExtra("name");
@@ -69,7 +70,7 @@ public class AudioService extends Service {
 
     private void tabletPlay(){
         try{
-            releasePlayer();player=new MediaPlayer();
+            releasePlayer();player=new MediaPlayer();player.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
             String url=server+"/api/audio/stream?path="+URLEncoder.encode(path,"UTF-8");
             player.setDataSource(this,Uri.parse(url),Collections.singletonMap("X-API-Token",token));
             player.setOnPreparedListener(mp->{if(savedPosition>0)try{mp.seekTo(savedPosition);}catch(Exception ignored){}mp.start();savedPosition=0;startForeground(NOTIFICATION_ID,notification());publishState();});
