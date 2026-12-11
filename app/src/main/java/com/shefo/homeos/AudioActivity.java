@@ -27,6 +27,10 @@ public class AudioActivity extends Activity {
     private static int GREEN=Color.rgb(174,255,75);
     private String server,token,output="tablet";
     private LinearLayout list;
+    private ScrollView libraryScroll;
+    private int renderedCount=0;
+    private static final int PAGE_SIZE=32;
+    private boolean pageAppending=false;
     private TextView nowPlaying,artistText,outputText,trackCount,playPause,elapsed,duration,volumeValue;
     private ImageView artwork;
     private SeekBar volume,progress;
@@ -45,7 +49,7 @@ public class AudioActivity extends Activity {
         int[] palette=ShefoTheme.colors(this);BG=palette[0];PANEL=palette[1];ALT=palette[2];LINE=palette[4];WHITE=palette[3];MUTED=palette[4];GREEN=palette[5];
         server=getSharedPreferences("HomeActivity",MODE_PRIVATE).getString("server","http://192.168.100.5:8001");
         token=getSharedPreferences("HomeActivity",MODE_PRIVATE).getString("api_token","");
-        build();handler.post(ticker);handler.postDelayed(this::loadSettingsAndLibrary,180);
+        build();handler.post(ticker);handler.postDelayed(this::loadSettingsAndLibrary,80);
     }
     private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
     private GradientDrawable surface(int c,int s,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(ShefoTheme.cornerRadius(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0),r)));if(s!=Color.TRANSPARENT)d.setStroke(dp(1),s);return d;}
@@ -62,7 +66,7 @@ public class AudioActivity extends Activity {
         header.addView(back,new LinearLayout.LayoutParams(dp(42),dp(44)));back.setOnClickListener(v->finish());
         LinearLayout title=col();TextView t=text("Audio",24,WHITE);t.setTypeface(ShefoTypography.get(this, Typeface.BOLD));title.addView(t);title.addView(label("SHEFO  /  MUSIC"));
         header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        outputText=button("TABLET  ▾");outputText.setPadding(dp(12),0,dp(12),0);header.addView(outputText,new LinearLayout.LayoutParams(-2,dp(40)));outputText.setOnClickListener(v->chooseOutput());root.addView(header);
+        outputText=button("TABLET  ▾");outputText.setPadding(dp(10),0,dp(10),0);TextView soundButton=button("SOUND");LinearLayout.LayoutParams soundLp=new LinearLayout.LayoutParams(-2,dp(40));soundLp.rightMargin=dp(7);header.addView(soundButton,soundLp);soundButton.setOnClickListener(v->startActivity(new Intent(this,SoundSystemActivity.class)));header.addView(outputText,new LinearLayout.LayoutParams(-2,dp(40)));outputText.setOnClickListener(v->chooseOutput());root.addView(header);
         View line=new View(this);line.setBackgroundColor(LINE);LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,dp(1));dl.topMargin=dp(10);dl.bottomMargin=dp(12);root.addView(line,dl);
         LinearLayout content=row();root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout left=col();left.setPadding(dp(14),dp(12),dp(14),dp(10));left.setBackground(surface(PANEL,LINE,18));content.addView(left,new LinearLayout.LayoutParams(0,-1,0.45f));
@@ -89,17 +93,26 @@ public class AudioActivity extends Activity {
         LinearLayout lh=row();TextView heading=text("Music library",18,WHITE);heading.setTypeface(ShefoTypography.get(this, Typeface.BOLD));lh.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         trackCount=text("LOADING",9,GREEN);trackCount.setPadding(dp(9),dp(6),dp(9),dp(6));trackCount.setBackground(surface(ALT,LINE,20));lh.addView(trackCount);TextView refresh=button("REFRESH");LinearLayout.LayoutParams refreshLp=new LinearLayout.LayoutParams(-2,dp(32));refreshLp.leftMargin=dp(7);lh.addView(refresh,refreshLp);refresh.setOnClickListener(v->refreshLibrary());right.addView(lh);
         TextView path=text("SERVER STORAGE  ·  /DATA/MEDIA/MUSIC",9,MUTED);path.setPadding(0,dp(5),0,dp(10));right.addView(path);
-        ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);list=col();scroll.addView(list);right.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        setContentView(root);
+        libraryScroll=new ScrollView(this);libraryScroll.setVerticalScrollBarEnabled(false);list=col();libraryScroll.addView(list);right.addView(libraryScroll,new LinearLayout.LayoutParams(-1,0,1));libraryScroll.getViewTreeObserver().addOnScrollChangedListener(()->{if(libraryScroll==null||list==null||pageAppending)return;View child=libraryScroll.getChildAt(0);if(child!=null&&libraryScroll.getScrollY()+libraryScroll.getHeight()>=child.getHeight()-dp(120))appendTrackPage();});
+        setContentView(root);root.setAlpha(0f);root.animate().alpha(1f).setDuration(160).start();
     }
     private void addControl(LinearLayout row,TextView v,float weight){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(40),weight);p.setMargins(dp(3),0,dp(3),0);row.addView(v,p);}
     private void loadSettingsAndLibrary(){
-        try{String cached=getSharedPreferences("shefo_music_cache",MODE_PRIVATE).getString("items","");if(cached.length()>2){tracks=new JSONArray(cached);renderTracks();restoreCurrentTrack();trackCount.setText(tracks.length()+" TRACKS · CACHED");}}catch(Exception ignored){}
-        new Thread(()->{try{
-            JSONObject settings=get("/api/audio/settings");JSONArray found=new JSONArray(getText("/api/audio/library"));
-            getSharedPreferences("shefo_music_cache",MODE_PRIVATE).edit().putString("items",found.toString()).putLong("updated",System.currentTimeMillis()).apply();
-            runOnUiThread(()->{output=settings.optString("output","tablet");getSharedPreferences("shefo_audio_routing",MODE_PRIVATE).edit().putString("output",output).apply();outputText.setText(output.toUpperCase(Locale.US)+"  ▾");tracks=found;renderTracks();int shown=volumeFor(output,settings.optInt("volume",0));volume.setProgress(shown);volume.setVisibility("server".equals(output)?View.VISIBLE:View.GONE);volumeValue.setText(shown+"%");restoreCurrentTrack();});
-        }catch(Exception e){runOnUiThread(()->{if(tracks.length()==0){trackCount.setText("OFFLINE");list.addView(text("Can't load music library. Check Core connection and API token.",13,MUTED));}});}},"shefo-audio-load").start();
+        new Thread(()->{
+            try{
+                String cached=getSharedPreferences("shefo_music_cache",MODE_PRIVATE).getString("items","");
+                if(cached.length()>2){
+                    JSONArray local=new JSONArray(cached);
+                    runOnUiThread(()->{tracks=local;renderTracks();restoreCurrentTrack();trackCount.setText(tracks.length()+" TRACKS · CACHED");});
+                }
+            }catch(Exception ignored){}
+            try{
+                JSONObject settings=get("/api/audio/settings");
+                JSONArray found=new JSONArray(getText("/api/audio/library"));
+                getSharedPreferences("shefo_music_cache",MODE_PRIVATE).edit().putString("items",found.toString()).putLong("updated",System.currentTimeMillis()).apply();
+                runOnUiThread(()->{output=settings.optString("output","tablet");getSharedPreferences("shefo_audio_routing",MODE_PRIVATE).edit().putString("output",output).apply();outputText.setText(output.toUpperCase(Locale.US)+"  ▾");tracks=found;renderTracks();int shown=volumeFor(output,settings.optInt("volume",0));volume.setProgress(shown);volume.setVisibility("server".equals(output)?View.VISIBLE:View.GONE);volumeValue.setText(shown+"%");restoreCurrentTrack();});
+            }catch(Exception e){runOnUiThread(()->{if(tracks.length()==0){trackCount.setText("OFFLINE");list.addView(text("Can't load music library. Check Core connection and API token.",13,MUTED));}});}
+        },"shefo-audio-load").start();
     }
     private void refreshLibrary(){
         trackCount.setText("SCANNING…");
@@ -111,10 +124,25 @@ public class AudioActivity extends Activity {
         }catch(Exception e){runOnUiThread(()->{trackCount.setText("OFFLINE");Toast.makeText(this,"Library refresh failed: "+e.getMessage(),Toast.LENGTH_LONG).show();});}},"shefo-library-refresh").start();
     }
     private void restoreCurrentTrack(){String p=getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("path","");for(int i=0;i<tracks.length();i++){JSONObject item=tracks.optJSONObject(i);if(item!=null&&p.equals(item.optString("path"))){current=i;showTrack(i);break;}}}
-    private void renderTracks(){list.removeAllViews();trackCount.setText(tracks.length()+" TRACKS");if(tracks.length()==0){list.addView(text("No music files found.",13,MUTED));return;}
-        for(int i=0;i<tracks.length();i++){JSONObject o=tracks.optJSONObject(i);if(o==null)continue;final int n=i;LinearLayout item=row();item.setPadding(dp(9),dp(8),dp(9),dp(8));item.setBackground(surface(ALT,Color.rgb(34,45,37),12));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(6);list.addView(item,p);
-            ImageView icon=new ImageView(this);icon.setImageResource(android.R.drawable.ic_media_play);icon.setColorFilter(GREEN);icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);item.addView(icon,new LinearLayout.LayoutParams(dp(32),dp(38)));
-            LinearLayout names=col();TextView name=text(o.optString("title",o.optString("name")),13,WHITE);name.setMaxLines(1);names.addView(name);String artist=o.optString("artist","");if(artist.length()>0)names.addView(text(artist,10,MUTED));item.addView(names,new LinearLayout.LayoutParams(0,-2,1));item.addView(text("PLAY  ›",9,GREEN));item.setOnClickListener(v->playIndex(n));}
+    private void renderTracks(){
+        list.removeAllViews();renderedCount=0;pageAppending=false;trackCount.setText(tracks.length()+" TRACKS");
+        if(tracks.length()==0){list.addView(text("No music files found.",13,MUTED));return;}
+        appendTrackPage();
+    }
+    private void appendTrackPage(){
+        if(pageAppending||renderedCount>=tracks.length()||list==null)return;
+        pageAppending=true;
+        int end=Math.min(tracks.length(),renderedCount+PAGE_SIZE);
+        for(int i=renderedCount;i<end;i++){
+            JSONObject o=tracks.optJSONObject(i);if(o==null)continue;final int n=i;
+            LinearLayout item=row();item.setPadding(dp(9),dp(7),dp(9),dp(7));item.setBackground(surface(ALT,Color.rgb(34,45,37),12));
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(5);list.addView(item,p);
+            ImageView icon=new ImageView(this);icon.setImageResource(android.R.drawable.ic_media_play);icon.setColorFilter(GREEN);icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);item.addView(icon,new LinearLayout.LayoutParams(dp(30),dp(34)));
+            LinearLayout names=col();TextView name=text(o.optString("title",o.optString("name")),12,WHITE);name.setMaxLines(1);names.addView(name);
+            String artist=o.optString("artist","");if(artist.length()>0)names.addView(text(artist,9,MUTED));
+            item.addView(names,new LinearLayout.LayoutParams(0,-2,1));item.addView(text("PLAY  ›",9,GREEN));item.setOnClickListener(v->playIndex(n));
+        }
+        renderedCount=end;pageAppending=false;trackCount.setText(tracks.length()+" TRACKS · "+renderedCount+" SHOWN");
     }
     private void showTrack(int i){JSONObject o=tracks.optJSONObject(i);if(o==null)return;nowPlaying.setText(o.optString("title",o.optString("name")));artistText.setText(o.optString("artist",o.optString("album","SERVER MUSIC LIBRARY")));duration.setText(timeText(o.optInt("duration",0)*1000));loadArtwork(trackPath(i));}
     private void loadArtwork(String path){MusicArtwork.load(this,server,token,path,artwork,android.R.drawable.ic_media_play);}
@@ -145,7 +173,7 @@ public class AudioActivity extends Activity {
         }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Diagnostics failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}},"shefo-alsa-diagnostics").start();
     }
 
-    private void refreshVolume(){if(System.currentTimeMillis()-lastVolumeRefresh<8000)return;lastVolumeRefresh=System.currentTimeMillis();new Thread(()->{try{JSONObject settings=get("/api/audio/settings");String selected=getSharedPreferences("shefo_audio_routing",MODE_PRIVATE).getString("output",settings.optString("output","tablet"));int v=volumeFor(selected,settings.optInt("volume",0));runOnUiThread(()->{if(!volume.isPressed()&&volume.getProgress()!=v)volume.setProgress(v);volumeValue.setText(v+"%");});}catch(Exception ignored){}},"shefo-volume-sync").start();}
+    private void refreshVolume(){if(!"server".equals(output)||System.currentTimeMillis()-lastVolumeRefresh<20000)return;lastVolumeRefresh=System.currentTimeMillis();new Thread(()->{try{JSONObject settings=get("/api/audio/settings");String selected=getSharedPreferences("shefo_audio_routing",MODE_PRIVATE).getString("output",settings.optString("output","tablet"));int v=volumeFor(selected,settings.optInt("volume",0));runOnUiThread(()->{if(!volume.isPressed()&&volume.getProgress()!=v)volume.setProgress(v);volumeValue.setText(v+"%");});}catch(Exception ignored){}},"shefo-volume-sync").start();}
     private int volumeFor(String selected,int serverValue){if("server".equals(selected))return serverValue;AudioManager am=(AudioManager)getSystemService(AUDIO_SERVICE);int max=am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);return max>0?Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC)*100f/max):0;}
     private void updateVolumeForOutput(){boolean isServer="server".equals(output);volume.setVisibility(isServer?View.VISIBLE:View.GONE);volumeValue.setText(isServer?"—%":volumeFor(output,0)+"%");new Thread(()->{try{JSONObject settings=get("/api/audio/settings");int value=volumeFor(output,settings.optInt("volume",0));runOnUiThread(()->{volume.setProgress(value);volumeValue.setText(value+"%");});}catch(Exception ignored){}}).start();}
     private void postVolume(int v){if(!"server".equals(output)){AudioManager am=(AudioManager)getSystemService(AUDIO_SERVICE);int max=am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);am.setStreamVolume(AudioManager.STREAM_MUSIC,Math.round(v*max/100f),0);volumeValue.setText(v+"%");return;}try{JSONObject b=new JSONObject();b.put("volume",v);new Thread(()->{try{String result=request("POST","/api/audio/volume",b.toString());JSONObject response=new JSONObject(result);int actual=response.optInt("volume",v);runOnUiThread(()->volumeValue.setText(actual+"%"));}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"ALSA volume failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}},"shefo-audio-volume").start();}catch(Exception ignored){}}

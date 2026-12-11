@@ -40,6 +40,7 @@
             </intent-filter>
         </receiver>
         <activity android:name=".AodActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:screenOrientation="landscape" android:exported="false" />
+        <activity android:name=".SoundSystemActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:screenOrientation="landscape" android:exported="false" />
         <activity
             android:name=".AudioActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"

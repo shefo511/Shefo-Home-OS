@@ -354,7 +354,7 @@ public class HomeActivity extends Activity {
         pageScroll.addView(content, new ScrollView.LayoutParams(-1, -2));
         root.addView(pageScroll, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(createBottomNavigation());
-        setContentView(root);
+        setContentView(root);root.setAlpha(0f);root.animate().alpha(1f).setDuration(180).start();
         updateClock();
     }
 
@@ -415,7 +415,7 @@ public class HomeActivity extends Activity {
         deviceGrid=vertical();deviceGrid.setPadding(0,0,0,dp(4));deviceListText=text("Connecting to your home…",13,MUTED);deviceListText.setPadding(dp(15),dp(18),dp(15),dp(18));deviceListText.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),18));deviceGrid.addView(deviceListText);content.addView(deviceGrid);
         infoText=text("LOCAL NETWORK  •  AUTO REFRESH 30 SEC",9,MUTED);infoText.setGravity(Gravity.CENTER);infoText.setPadding(0,dp(12),0,0);content.addView(infoText);
         main.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        setContentView(root);updateClock();
+        setContentView(root);root.setAlpha(0f);root.animate().alpha(1f).setDuration(180).start();updateClock();
     }
 
     private View appleCategory(String label,String glyph,int type){
