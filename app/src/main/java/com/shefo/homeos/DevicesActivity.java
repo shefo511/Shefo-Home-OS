@@ -23,7 +23,7 @@ public class DevicesActivity extends Activity {
     private String server,token;
     private LinearLayout list;
     @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        GREEN=getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("accent",Color.rgb(174,255,75));boolean light=getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getBoolean("light_theme",false);BG=light?Color.rgb(238,242,239):Color.rgb(8,12,11);PANEL=light?Color.WHITE:Color.argb(224,19,25,22);ALT=light?Color.rgb(229,236,231):Color.argb(224,24,32,27);WHITE=light?Color.rgb(24,35,28):Color.rgb(239,245,239);MUTED=light?Color.rgb(91,105,96):Color.rgb(139,151,142);
+        int[] palette=ShefoTheme.colors(this);BG=palette[0];PANEL=palette[1];ALT=palette[2];WHITE=palette[3];MUTED=palette[4];GREEN=palette[5];
         server=getSharedPreferences("HomeActivity",MODE_PRIVATE).getString("server","http://192.168.100.5:8001");
         token=getSharedPreferences("HomeActivity",MODE_PRIVATE).getString("api_token","");
         build();load();}
