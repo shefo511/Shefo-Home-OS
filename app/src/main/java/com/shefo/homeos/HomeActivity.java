@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.text.InputType;
@@ -160,7 +161,7 @@ public class HomeActivity extends Activity {
     private final Handler handler = new Handler();
     private TextView connectionText, espText, devicesText, timersText;
     private TextView clockText, dateText, deviceCountText, timerCountText, deviceListText, infoText;
-    private TextView homeTrackName, homeTrackArtist, homeVolumeText, homePlayButton;
+    private TextView homeTrackName, homeTrackArtist, homeVolumeText, homePlayButton, homeVolumeLabel;
     private ImageView homeAlbumArt;
     private SeekBar homeVolumeSlider, homeTrackProgress;
     private String lastHomeArtPath = "";
@@ -177,6 +178,7 @@ public class HomeActivity extends Activity {
     private int pendingHomeTrackDelta = 0;
     private final Runnable idleRunnable = () -> { if (!isFinishing()) enterAod(); };
     private volatile boolean refreshing = false;
+    private long lastHomeVolumeRefresh = 0;
 
     private final Runnable homeAudioTicker = new Runnable() {
         @Override public void run() { refreshHomeAudio(); handler.postDelayed(this, 1000); }
@@ -896,7 +898,7 @@ public class HomeActivity extends Activity {
  LinearLayout controls=horizontal();controls.setGravity(Gravity.CENTER);TextView previous=text("◀|",18,WHITE),next=text("|▶",18,WHITE);previous.setGravity(Gravity.CENTER);next.setGravity(Gravity.CENTER);previous.setBackground(surface(PANEL_ALT,Color.rgb(43,57,46),13));next.setBackground(surface(PANEL_ALT,Color.rgb(43,57,46),13));homePlayButton=text("▶",18,GREEN);homePlayButton.setGravity(Gravity.CENTER);homePlayButton.setBackground(surface(Color.rgb(35,51,34),Color.rgb(64,88,49),14));controls.addView(previous,new LinearLayout.LayoutParams(dp(46),dp(34)));LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(dp(48),dp(34));pp.leftMargin=dp(12);pp.rightMargin=dp(12);controls.addView(homePlayButton,pp);controls.addView(next,new LinearLayout.LayoutParams(dp(46),dp(34)));previous.setOnClickListener(v->changeHomeTrack(-1));next.setOnClickListener(v->changeHomeTrack(1));homePlayButton.setOnClickListener(v->toggleHomePlayback());open.setOnClickListener(v->startActivity(new Intent(HomeActivity.this,AudioActivity.class)));main.setOnClickListener(v->startActivity(new Intent(HomeActivity.this,AudioActivity.class)));music.addView(controls);
  homeTrackProgress=new SeekBar(this);homeTrackProgress.setMax(1000);homeTrackProgress.setPadding(dp(2),0,dp(2),0);homeTrackProgress.setMinimumHeight(dp(28));homeTrackProgress.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int x,boolean u){}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){Intent i=new Intent(HomeActivity.this,AudioService.class);i.setAction(AudioService.ACTION_SEEK);i.putExtra("position",(int)(homeTrackDuration()*b.getProgress()/1000f));startService(i);}});music.addView(homeTrackProgress,new LinearLayout.LayoutParams(-1,dp(30)));
  LinearLayout weather=vertical();weather.setPadding(dp(15),dp(12),dp(15),dp(12));weather.setBackground(surface(PANEL,Color.rgb(43,57,46),22));LinearLayout.LayoutParams wlp=new LinearLayout.LayoutParams(0,dp(180),1f);wlp.leftMargin=dp(10);widgets.addView(weather,wlp);LinearLayout wh=horizontal();wh.addView(eyebrow("LOCAL WEATHER"),new LinearLayout.LayoutParams(0,-2,1));wh.addView(text("◌",16,GREEN));weather.addView(wh);weatherCityText=text("GIZA",10,MUTED);weatherCityText.setSingleLine(true);weatherCityText.setPadding(0,dp(6),0,0);weather.addView(weatherCityText);weatherTempText=text("—°",40,WHITE);weather.addView(weatherTempText);weatherConditionText=text("Set location in settings",10,MUTED);weatherConditionText.setSingleLine(true);weatherConditionText.setEllipsize(android.text.TextUtils.TruncateAt.END);weather.addView(weatherConditionText);weather.setOnClickListener(v->startActivityForResult(new Intent(HomeActivity.this,UiSettingsActivity.class),77));root.addView(widgets);
- LinearLayout volume=horizontal();volume.setPadding(dp(13),dp(5),dp(13),dp(5));volume.setBackground(surface(PANEL,Color.rgb(43,57,46),18));LinearLayout.LayoutParams vlp=new LinearLayout.LayoutParams(-1,dp(56));vlp.topMargin=dp(9);volume.addView(text("◖",18,GREEN),new LinearLayout.LayoutParams(dp(28),-2));volume.addView(eyebrow("SERVER ALSA"),new LinearLayout.LayoutParams(dp(105),-2));homeVolumeSlider=new SeekBar(this);homeVolumeSlider.setMax(100);volume.addView(homeVolumeSlider,new LinearLayout.LayoutParams(0,dp(42),1));homeVolumeText=text("—%",12,GREEN);homeVolumeText.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);volume.addView(homeVolumeText,new LinearLayout.LayoutParams(dp(48),-1));homeVolumeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int x,boolean u){if(u)homeVolumeText.setText(x+"%");}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){setMasterVolume(b.getProgress());}});root.addView(volume);
+ LinearLayout volume=horizontal();volume.setPadding(dp(13),dp(5),dp(13),dp(5));volume.setBackground(surface(PANEL,Color.rgb(43,57,46),18));LinearLayout.LayoutParams vlp=new LinearLayout.LayoutParams(-1,dp(56));vlp.topMargin=dp(9);volume.addView(text("◖",18,GREEN),new LinearLayout.LayoutParams(dp(28),-2));homeVolumeLabel=eyebrow("SERVER ALSA");volume.addView(homeVolumeLabel,new LinearLayout.LayoutParams(dp(105),-2));homeVolumeSlider=new SeekBar(this);homeVolumeSlider.setMax(100);volume.addView(homeVolumeSlider,new LinearLayout.LayoutParams(0,dp(42),1));homeVolumeText=text("—%",12,GREEN);homeVolumeText.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);volume.addView(homeVolumeText,new LinearLayout.LayoutParams(dp(48),-1));homeVolumeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int x,boolean u){if(u)homeVolumeText.setText(x+"%");}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){setMasterVolume(b.getProgress());}});root.addView(volume);
 }
 
     private long homeTrackDuration() {
@@ -907,16 +909,18 @@ public class HomeActivity extends Activity {
     private void refreshHomeAudio(){try{android.content.SharedPreferences p=getSharedPreferences(AudioService.PREFS,MODE_PRIVATE);String name=p.getString("name",""),artist=p.getString("artist",""),path=p.getString("path","");long pos=parseLong(p.getString("position","0")),dur=parseLong(p.getString("duration","0"));boolean playing="true".equals(p.getString("playing","false"));homeTrackName.setText(name.length()==0?"Nothing playing":name);homeTrackArtist.setText(artist.length()==0?(playing?"NOW PLAYING":"LAST PLAYED"):artist);homePlayButton.setText(playing?"Ⅱ":"▶");homeTrackProgress.setProgress(dur>0?(int)Math.min(1000,pos*1000/dur):0);if(path.length()>0&&!path.equals(lastHomeArtPath)){lastHomeArtPath=path;homeAlbumArt.setImageResource(android.R.drawable.ic_media_play);loadHomeArtwork(path);}}catch(Exception ignored){}}
  private long parseLong(String v){try{return Long.parseLong(v);}catch(Exception e){return 0;}}
  private void loadHomeLibrary(){
-  if(homeLibraryLoading||homeLibraryLoaded)return;homeLibraryLoading=true;
-  new Thread(()->{HttpURLConnection c=null;try{
-   c=(HttpURLConnection)new URL(serverUrl+"/api/audio/library").openConnection();c.setConnectTimeout(5000);c.setReadTimeout(15000);c.setRequestProperty("X-API-Token",apiToken);
-   BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line);r.close();
-   JSONArray loaded=new JSONArray(b.toString());
-   runOnUiThread(()->{homeLibrary=loaded;homeLibraryLoaded=true;homeLibraryLoading=false;if(pendingHomeTrackDelta!=0){int d=pendingHomeTrackDelta;pendingHomeTrackDelta=0;changeHomeTrackNow(d);}else{String current=getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("path","");int index=-1;for(int n=0;n<homeLibrary.length();n++){JSONObject item=homeLibrary.optJSONObject(n);if(item!=null&&current.equals(item.optString("path"))){index=n;break;}}preloadHomeNextTrack(index);}});
-  }catch(Exception e){runOnUiThread(()->{homeLibraryLoading=false;if(pendingHomeTrackDelta!=0)Toast.makeText(this,"Music library unavailable — check server",Toast.LENGTH_LONG).show();pendingHomeTrackDelta=0;});}
-  finally{if(c!=null)c.disconnect();}},"shefo-home-library").start();
- }
- private void preloadHomeNextTrack(int currentIndex){
+        if(homeLibraryLoading)return;
+        try{String cached=getSharedPreferences("shefo_music_cache",MODE_PRIVATE).getString("items","");if(cached.length()>2){homeLibrary=new JSONArray(cached);homeLibraryLoaded=true;}}catch(Exception ignored){}
+        homeLibraryLoading=true;
+        new Thread(()->{HttpURLConnection c=null;try{
+            c=(HttpURLConnection)new URL(serverUrl+"/api/audio/library").openConnection();c.setConnectTimeout(5000);c.setReadTimeout(15000);c.setRequestProperty("X-API-Token",apiToken);
+            BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));StringBuilder body=new StringBuilder();String line;while((line=reader.readLine())!=null)body.append(line);reader.close();
+            JSONArray loaded=new JSONArray(body.toString());
+            getSharedPreferences("shefo_music_cache",MODE_PRIVATE).edit().putString("items",loaded.toString()).putLong("updated",System.currentTimeMillis()).apply();
+            runOnUiThread(()->{homeLibrary=loaded;homeLibraryLoaded=true;homeLibraryLoading=false;if(pendingHomeTrackDelta!=0){int d=pendingHomeTrackDelta;pendingHomeTrackDelta=0;changeHomeTrackNow(d);}else{String current=getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("path","");int index=-1;for(int n=0;n<homeLibrary.length();n++){JSONObject item=homeLibrary.optJSONObject(n);if(item!=null&&current.equals(item.optString("path"))){index=n;break;}}preloadHomeNextTrack(index);}});
+        }catch(Exception e){runOnUiThread(()->{homeLibraryLoading=false;if(!homeLibraryLoaded&&pendingHomeTrackDelta!=0){Toast.makeText(this,"Music library unavailable — check server",Toast.LENGTH_LONG).show();pendingHomeTrackDelta=0;}});}finally{if(c!=null)c.disconnect();}},"shefo-home-library").start();
+    }
+    private void preloadHomeNextTrack(int currentIndex){
   if(!homeLibraryLoaded||homeLibrary.length()==0)return;
   String selectedOutput=getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("output","tablet");
   if(!"tablet".equals(selectedOutput))return;
@@ -951,38 +955,22 @@ public class HomeActivity extends Activity {
         startService(i);
     }
 
-    private void refreshMasterVolume() {
-        new Thread(() -> {
-            HttpURLConnection c = null;
-            try {
-                c = (HttpURLConnection)new URL(serverUrl + "/api/audio/settings").openConnection();
-                c.setConnectTimeout(2500); c.setReadTimeout(2500);
-                c.setRequestProperty("X-API-Token", apiToken);
-                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), "UTF-8"));
-                StringBuilder body = new StringBuilder(); String line;
-                while ((line = r.readLine()) != null) body.append(line);
-                r.close();
-                JSONObject settings = new JSONObject(body.toString());
-                int value = settings.optInt("volume", 0);
-                if (settings.has("server_timestamp")) serverClockOffsetMs = (long)(settings.optDouble("server_timestamp") * 1000L) - System.currentTimeMillis();
-                runOnUiThread(() -> {
-                    if (!homeVolumeSlider.isPressed() && homeVolumeSlider.getProgress() != value) homeVolumeSlider.setProgress(value);
-                    homeVolumeText.setText(value + "%");
-                });
-            } catch (Exception ignored) {} finally { if (c != null) c.disconnect(); }
-        }, "shefo-master-volume").start();
+    private void refreshMasterVolume(){
+        if(System.currentTimeMillis()-lastHomeVolumeRefresh<2500)return;lastHomeVolumeRefresh=System.currentTimeMillis();
+        new Thread(()->{HttpURLConnection c=null;try{
+            c=(HttpURLConnection)new URL(serverUrl+"/api/audio/settings").openConnection();c.setConnectTimeout(2500);c.setReadTimeout(2500);c.setRequestProperty("X-API-Token",apiToken);
+            BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));StringBuilder body=new StringBuilder();String line;while((line=reader.readLine())!=null)body.append(line);reader.close();JSONObject settings=new JSONObject(body.toString());
+            String output=getSharedPreferences("shefo_audio_routing",MODE_PRIVATE).getString("output",settings.optString("output","tablet"));int value;
+            if("server".equals(output))value=settings.optInt("volume",0);else{AudioManager am=(AudioManager)getSystemService(AUDIO_SERVICE);int max=am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);value=max>0?Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC)*100f/max):0;}
+            if(settings.has("server_timestamp"))serverClockOffsetMs=(long)(settings.optDouble("server_timestamp")*1000L)-System.currentTimeMillis();final int shown=value;
+            runOnUiThread(()->{homeVolumeLabel.setText("server".equals(output)?"SERVER ALSA":"ANDROID VOLUME");if(!homeVolumeSlider.isPressed()&&homeVolumeSlider.getProgress()!=shown)homeVolumeSlider.setProgress(shown);homeVolumeText.setText(shown+"%");});
+        }catch(Exception ignored){String output=getSharedPreferences("shefo_audio_routing",MODE_PRIVATE).getString("output","tablet");if(!"server".equals(output)){AudioManager am=(AudioManager)getSystemService(AUDIO_SERVICE);int max=am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);int v=max>0?Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC)*100f/max):0;final int shown=v;runOnUiThread(()->{homeVolumeLabel.setText("ANDROID VOLUME");if(!homeVolumeSlider.isPressed())homeVolumeSlider.setProgress(shown);homeVolumeText.setText(shown+"%");});}}finally{if(c!=null)c.disconnect();}},"shefo-master-volume").start();
     }
-
-    private void setMasterVolume(int value) {
- new Thread(() -> {HttpURLConnection c=null;try{
- c=(HttpURLConnection)new URL(serverUrl+"/api/audio/volume").openConnection();c.setConnectTimeout(5000);c.setReadTimeout(5000);c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("X-API-Token",apiToken);c.setRequestProperty("Content-Type","application/json");
- byte[] payload=new JSONObject().put("volume",value).toString().getBytes("UTF-8");java.io.OutputStream os=c.getOutputStream();os.write(payload);os.flush();os.close();
- int code=c.getResponseCode();InputStream stream=code>=400?c.getErrorStream():c.getInputStream();StringBuilder body=new StringBuilder();if(stream!=null){BufferedReader reader=new BufferedReader(new InputStreamReader(stream,"UTF-8"));String line;while((line=reader.readLine())!=null)body.append(line);reader.close();}
- if(code<200||code>=300)throw new Exception("HTTP "+code+" "+body.toString());JSONObject result=new JSONObject(body.toString());int actual=result.optInt("volume",value);String control=result.optString("control","default playback");
- runOnUiThread(()->{homeVolumeSlider.setProgress(actual);homeVolumeText.setText(actual+"%");Toast.makeText(this,"Playback mixer ("+control+") set to "+actual+"%",Toast.LENGTH_SHORT).show();});
- }catch(Exception e){runOnUiThread(()->{Toast.makeText(this,"ALSA failed: "+e.getMessage(),Toast.LENGTH_LONG).show();refreshMasterVolume();});}finally{if(c!=null)c.disconnect();}},"shefo-volume-set").start();
-}
-
+    private void setMasterVolume(int value){
+        String output=getSharedPreferences("shefo_audio_routing",MODE_PRIVATE).getString("output","tablet");
+        if(!"server".equals(output)){AudioManager am=(AudioManager)getSystemService(AUDIO_SERVICE);int max=am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);am.setStreamVolume(AudioManager.STREAM_MUSIC,Math.round(value*max/100f),0);homeVolumeText.setText(value+"%");return;}
+        new Thread(()->{HttpURLConnection c=null;try{c=(HttpURLConnection)new URL(serverUrl+"/api/audio/volume").openConnection();c.setConnectTimeout(5000);c.setReadTimeout(5000);c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("X-API-Token",apiToken);c.setRequestProperty("Content-Type","application/json");byte[] payload=new JSONObject().put("volume",value).toString().getBytes("UTF-8");java.io.OutputStream os=c.getOutputStream();os.write(payload);os.flush();os.close();int code=c.getResponseCode();InputStream stream=code>=400?c.getErrorStream():c.getInputStream();StringBuilder body=new StringBuilder();if(stream!=null){BufferedReader reader=new BufferedReader(new InputStreamReader(stream,"UTF-8"));String line;while((line=reader.readLine())!=null)body.append(line);reader.close();}if(code<200||code>=300)throw new Exception("HTTP "+code+" "+body);JSONObject result=new JSONObject(body.toString());int actual=result.optInt("volume",value);runOnUiThread(()->{homeVolumeSlider.setProgress(actual);homeVolumeText.setText(actual+"%");});}catch(Exception e){runOnUiThread(()->{Toast.makeText(this,"Volume update failed: "+e.getMessage(),Toast.LENGTH_LONG).show();refreshMasterVolume();});}finally{if(c!=null)c.disconnect();}},"shefo-volume-set").start();
+    }
 
     private void applyHomeBackground(LinearLayout root) {
         File wallpaper = new File(getFilesDir(), "shefo-wallpaper.jpg");
