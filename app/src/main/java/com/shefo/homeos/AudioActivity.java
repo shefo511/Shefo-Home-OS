@@ -57,7 +57,7 @@ public class AudioActivity extends Activity {
 
     private void build(){
         LinearLayout root=col();root.setPadding(dp(22),dp(14),dp(22),dp(12));java.io.File wallpaper=new java.io.File(getFilesDir(),"shefo-wallpaper.jpg");
-        if(wallpaper.isFile()){android.graphics.Bitmap bm=BitmapFactory.decodeFile(wallpaper.getAbsolutePath());if(bm!=null){android.graphics.drawable.BitmapDrawable d=new android.graphics.drawable.BitmapDrawable(getResources(),bm);d.setAlpha(118);root.setBackground(d);}else ShefoTheme.applyBackground(this,root);}else root.setBackgroundColor(BG);
+        if(wallpaper.isFile()){android.graphics.Bitmap bm=BitmapFactory.decodeFile(wallpaper.getAbsolutePath());if(bm!=null){android.graphics.drawable.BitmapDrawable d=new android.graphics.drawable.BitmapDrawable(getResources(),bm);d.setAlpha(118);root.setBackground(d);}else ShefoTheme.applyBackground(this,root);}else ShefoTheme.applyBackground(this,root);
         LinearLayout header=row();TextView back=text("‹",35,GREEN);back.setGravity(Gravity.CENTER);
         header.addView(back,new LinearLayout.LayoutParams(dp(42),dp(44)));back.setOnClickListener(v->finish());
         LinearLayout title=col();TextView t=text("Audio",24,WHITE);t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.addView(t);title.addView(label("SHEFO  /  MUSIC"));
