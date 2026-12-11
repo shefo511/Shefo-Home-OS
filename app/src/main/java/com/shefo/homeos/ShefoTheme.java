@@ -54,6 +54,7 @@ public final class ShefoTheme {
     public static boolean isDark(int n) { return n>=0&&n<DARK.length&&DARK[n]; }
     public static boolean isApple(int n) { return n>=0&&n<APPLE.length&&APPLE[n]; }
     public static int radius(int n) { return isApple(n)?22:(n==7?12:(n==4||n==9?9:17)); }
+    public static int cornerRadius(int n,int base) { if(isApple(n))return Math.max(base,22);if(n==7)return Math.max(7,base-5);if(n==4||n==9)return Math.max(8,base-3);return base+2; }
     public static int[] wallpaper(int n) { if(n<0||n>=WALLPAPERS.length)n=0;return WALLPAPERS[n].clone(); }
 
     public static void applyBackground(Context c, View view) {
