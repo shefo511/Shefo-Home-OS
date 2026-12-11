@@ -284,10 +284,12 @@ def register_audio_routes(app, admin_auth, base):
     @router.get("/api/audio/settings", dependencies=[Depends(admin_auth)])
     def audio_settings():
         data = read_settings()
-        data["volume"] = current_volume()
-        data["volume_control"] = active_mixer_control() or ""
-        data["volume_card"], _ = active_mixer_target()
-        data["mixer_controls"] = mixer_controls(data["volume_card"]) if data["volume_card"] is not None else []
+        card, control = active_mixer_target()
+        volume, _ = mixer_read(card, control)
+        data["volume"] = volume if volume is not None else 0
+        data["volume_control"] = control or ""
+        data["volume_card"] = card
+        data["mixer_controls"] = mixer_controls(card) if card is not None else []
         data["server_timestamp"] = time.time()
         data["player_available"] = shutil.which("mpv") is not None
         return data
