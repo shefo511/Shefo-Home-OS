@@ -29,6 +29,7 @@ public class AudioService extends Service {
     private MediaPlayer player;
     private String server, token, path="", name="", artist="", output="tablet";
     private long declaredDuration=0;
+    private int savedPosition=0;
     private boolean polling=false;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Runnable ticker=new Runnable(){public void run(){publishState();handler.postDelayed(this,1000);}};
@@ -41,6 +42,11 @@ public class AudioService extends Service {
         android.content.SharedPreferences p=getSharedPreferences("HomeActivity",MODE_PRIVATE);
         server=p.getString("server","http://192.168.100.5:8001");
         token=p.getString("api_token","");
+        android.content.SharedPreferences state=getSharedPreferences(PREFS,MODE_PRIVATE);
+        path=state.getString("path","");name=state.getString("name","");artist=state.getString("artist","");
+        output=state.getString("output","tablet");
+        try{savedPosition=Integer.parseInt(state.getString("position","0"));}catch(Exception ignored){}
+        try{declaredDuration=Long.parseLong(state.getString("duration","0"));}catch(Exception ignored){}
     }
 
     @Override public int onStartCommand(Intent intent,int flags,int startId){
@@ -65,7 +71,7 @@ public class AudioService extends Service {
             releasePlayer();player=new MediaPlayer();
             String url=server+"/api/audio/stream?path="+URLEncoder.encode(path,"UTF-8");
             player.setDataSource(this,Uri.parse(url),Collections.singletonMap("X-API-Token",token));
-            player.setOnPreparedListener(mp->{mp.start();startForeground(NOTIFICATION_ID,notification());publishState();});
+            player.setOnPreparedListener(mp->{if(savedPosition>0)try{mp.seekTo(savedPosition);}catch(Exception ignored){}mp.start();savedPosition=0;startForeground(NOTIFICATION_ID,notification());publishState();});
             player.setOnCompletionListener(mp->{save("position",0);save("playing",false);});
             player.setOnErrorListener((mp,w,e)->{save("playing",false);return true;});
             player.prepareAsync();save("loading",true);save("path",path);save("name",name);save("artist",artist);save("output",output);save("duration",0);
@@ -88,6 +94,7 @@ public class AudioService extends Service {
     private void resume(){
         if("server".equals(output)){new Thread(()->{try{request("POST","/api/audio/resume",new JSONObject());save("playing",true);}catch(Exception e){save("error",e.getMessage());}}).start();}
         else if(player!=null){player.start();publishState();}
+        else if(path!=null&&path.length()>0){tabletPlay();}
     }
     private void seek(int position){
         if("server".equals(output)){new Thread(()->{try{JSONObject b=new JSONObject();b.put("position",position/1000.0);request("POST","/api/audio/seek",b);}catch(Exception e){save("error",e.getMessage());}}).start();}
