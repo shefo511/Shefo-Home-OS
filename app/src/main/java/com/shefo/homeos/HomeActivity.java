@@ -150,9 +150,9 @@ public class HomeActivity extends Activity {
     private static final String DEFAULT_SERVER = "http://192.168.100.5:8001";
     private static final long REFRESH_MS = 30000L;
     private static final int BG = Color.rgb(8, 12, 11);
-    private static final int PANEL = Color.rgb(19, 25, 22);
-    private static final int PANEL_ALT = Color.rgb(24, 32, 27);
-    private static final int GREEN = Color.rgb(174, 255, 75);
+    private static final int PANEL = Color.argb(224, 19, 25, 22);
+    private static final int PANEL_ALT = Color.argb(224, 24, 32, 27);
+    private static int GREEN = Color.rgb(174, 255, 75);
     private static final int MUTED = Color.rgb(139, 151, 142);
     private static final int WHITE = Color.rgb(239, 245, 239);
 
@@ -189,6 +189,7 @@ public class HomeActivity extends Activity {
         serverUrl = getPreferences(MODE_PRIVATE).getString("server", DEFAULT_SERVER);
         apiToken = getPreferences(MODE_PRIVATE).getString("api_token", "");
         lastInteraction = System.currentTimeMillis();
+        GREEN = getSharedPreferences("shefo_ui_prefs", MODE_PRIVATE).getInt("accent", Color.rgb(174,255,75));
         buildUi();
         handler.post(refreshRunnable);
     }
@@ -236,7 +237,7 @@ public class HomeActivity extends Activity {
     private void buildUi() {
         LinearLayout root = vertical();
         root.setPadding(dp(25), dp(18), dp(25), dp(15));
-        root.setBackgroundColor(BG);
+        applyHomeBackground(root);
 
         LinearLayout header = horizontal();
         LinearLayout brandBlock = vertical();
@@ -375,6 +376,11 @@ public class HomeActivity extends Activity {
         tokenInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         tokenInput.setText(apiToken);
         panel.addView(tokenInput);
+        Button appearanceButton = new Button(this);
+        appearanceButton.setText("Customize Home appearance");
+        panel.addView(appearanceButton);
+        appearanceButton.setOnClickListener(v -> startActivityForResult(
+                new Intent(HomeActivity.this, UiSettingsActivity.class), 77));
         new AlertDialog.Builder(this)
             .setTitle("Shefo Home settings")
             .setMessage("Core connection details are stored locally on this tablet.")
@@ -1003,6 +1009,34 @@ public class HomeActivity extends Activity {
                 runOnUiThread(() -> Toast.makeText(this, "Volume update failed: " + e.getMessage(), Toast.LENGTH_SHORT).show());
             } finally { if (c != null) c.disconnect(); }
         }, "shefo-volume-set").start();
+    }
+
+
+    private void applyHomeBackground(LinearLayout root) {
+        File wallpaper = new File(getFilesDir(), "shefo-wallpaper.jpg");
+        if (wallpaper.isFile()) {
+            android.graphics.Bitmap bitmap = BitmapFactory.decodeFile(wallpaper.getAbsolutePath());
+            if (bitmap != null) {
+                android.graphics.drawable.BitmapDrawable drawable =
+                        new android.graphics.drawable.BitmapDrawable(getResources(), bitmap);
+                drawable.setAlpha(118);
+                root.setBackground(drawable);
+                return;
+            }
+        }
+        root.setBackgroundColor(BG);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 77) {
+            GREEN = getSharedPreferences("shefo_ui_prefs", MODE_PRIVATE)
+                    .getInt("accent", Color.rgb(174,255,75));
+            buildUi();
+            refreshHomeAudio();
+            refreshMasterVolume();
+            refreshCore();
+        }
     }
 
     private void updateClock() {
