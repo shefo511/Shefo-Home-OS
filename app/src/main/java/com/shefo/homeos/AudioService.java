@@ -135,7 +135,7 @@ public class AudioService extends Service {
         else if(player!=null&&player.isPlaying()){player.pause();publishState();}
     }
     private void resume(){
-        if("server".equals(output)){if(serverPlayerReady){new Thread(()->{try{request("POST","/api/audio/resume",new JSONObject());save("playing",true);}catch(Exception e){save("error",e.getMessage());}}).start();}else{try{savedPosition=Integer.parseInt(getSharedPreferences(PREFS,MODE_PRIVATE).getString("position","0"));}catch(Exception ignored){}serverPlay();}}
+        if("server".equals(output)){if(serverPlayerReady){new Thread(()->{try{request("POST","/api/audio/resume",new JSONObject());save("playing",true);}catch(Exception e){serverPlayerReady=false;try{savedPosition=Integer.parseInt(getSharedPreferences(PREFS,MODE_PRIVATE).getString("position","0"));}catch(Exception ignored){}serverPlay();}}).start();}else{try{savedPosition=Integer.parseInt(getSharedPreferences(PREFS,MODE_PRIVATE).getString("position","0"));}catch(Exception ignored){}serverPlay();}}
         else if(player!=null){player.start();publishState();}
         else if(path!=null&&path.length()>0){try{savedPosition=Integer.parseInt(getSharedPreferences(PREFS,MODE_PRIVATE).getString("position","0"));}catch(Exception ignored){}tabletPlay();}
     }
