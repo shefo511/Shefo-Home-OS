@@ -27,7 +27,9 @@ public class AudioService extends Service {
     private static final int NOTIFICATION_ID=731;
     private final IBinder binder=new LocalBinder();
     private MediaPlayer player;
-    private String server, token, path="", name="", output="tablet";
+    private String server, token, path="", name="", artist="", output="tablet";
+    private long declaredDuration=0;
+    private boolean polling=false;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Runnable ticker=new Runnable(){public void run(){publishState();handler.postDelayed(this,1000);}};
 
@@ -47,6 +49,8 @@ public class AudioService extends Service {
         if(ACTION_PLAY.equals(action)){
             path=intent.getStringExtra("path");name=intent.getStringExtra("name");
             output=intent.getStringExtra("output");if(output==null)output="tablet";
+            artist=intent.getStringExtra("artist");if(artist==null)artist="";
+            declaredDuration=intent.getLongExtra("duration",0);
             server=intent.getStringExtra("server");token=intent.getStringExtra("token");
             if("server".equals(output))serverPlay();else tabletPlay();
         }else if(ACTION_PAUSE.equals(action))pause();
@@ -64,7 +68,7 @@ public class AudioService extends Service {
             player.setOnPreparedListener(mp->{mp.start();startForeground(NOTIFICATION_ID,notification());publishState();});
             player.setOnCompletionListener(mp->{save("position",0);save("playing",false);});
             player.setOnErrorListener((mp,w,e)->{save("playing",false);return true;});
-            player.prepareAsync();save("loading",true);save("path",path);save("name",name);save("output",output);
+            player.prepareAsync();save("loading",true);save("path",path);save("name",name);save("artist",artist);save("output",output);save("duration",0);
             handler.removeCallbacks(ticker);handler.post(ticker);
         }catch(Exception e){save("error",e.getMessage());}
     }
@@ -72,7 +76,7 @@ public class AudioService extends Service {
     private void serverPlay(){
         new Thread(()->{try{
             JSONObject b=new JSONObject();b.put("path",path);request("POST","/api/audio/play",b);
-            save("path",path);save("name",name);save("output","server");save("playing",true);
+            save("path",path);save("name",name);save("artist",artist);save("output","server");save("duration",declaredDuration);save("playing",true);
             startForeground(NOTIFICATION_ID,notification());handler.removeCallbacks(ticker);handler.post(ticker);
         }catch(Exception e){save("error",e.getMessage());}},"shefo-server-play").start();
     }
@@ -91,8 +95,19 @@ public class AudioService extends Service {
     }
     private void stopPlayback(){releasePlayer();save("playing",false);save("position",0);handler.removeCallbacks(ticker);stopForeground(true);stopSelf();}
     private void publishState(){
-        try{
+        try {
             if(player!=null){save("position",player.getCurrentPosition());save("duration",player.getDuration());save("playing",player.isPlaying());save("loading",false);}
+            else if("server".equals(output) && !polling) {
+                polling=true;
+                new Thread(()->{try{
+                    HttpURLConnection c=(HttpURLConnection)new URL(server+"/api/audio/state").openConnection();
+                    c.setConnectTimeout(2500);c.setReadTimeout(2500);c.setRequestProperty("X-API-Token",token);
+                    java.io.BufferedReader r=new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(),"UTF-8"));
+                    StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line);r.close();c.disconnect();
+                    JSONObject state=new JSONObject(b.toString());
+                    save("position",state.optLong("position",0));save("duration",state.optLong("duration",declaredDuration));save("playing",state.optBoolean("playing",false));
+                }catch(Exception ignored){}finally{polling=false;}},"shefo-server-state").start();
+            }
         }catch(Exception ignored){}
     }
     private Notification notification(){
