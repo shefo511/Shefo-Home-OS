@@ -37,6 +37,10 @@ class SeekRequest(BaseModel):
     position: float = Field(ge=0)
 
 
+class SoundPresetRequest(BaseModel):
+    preset: str
+
+
 def register_audio_routes(app, admin_auth, base):
     router = APIRouter()
     music_dir = Path(os.getenv("SHEFO_MUSIC_DIR", "/DATA/Media/Music")).resolve()
@@ -54,7 +58,7 @@ def register_audio_routes(app, admin_auth, base):
             data = json.loads(settings_file.read_text())
         except Exception:
             data = {}
-        return {"output": data.get("output", "tablet")}
+        return {"output": data.get("output", "tablet"), "preset": data.get("preset", "balanced") }
 
     def write_settings(data):
         settings_file.parent.mkdir(parents=True, exist_ok=True)
@@ -161,6 +165,41 @@ def register_audio_routes(app, admin_auth, base):
         return {"selected_card": card, "selected_control": control, "cards": cards,
                 "default_controls": default_controls, "aplay_devices": playback_devices,
                 "pcm_map": pcm_map}
+
+    # Conservative 5-band profiles. A fixed -3 dB preamp leaves headroom
+    # before positive EQ bands to reduce digital clipping.
+    SOUND_PRESETS = {
+        "balanced": (0, 0, 0, 0, 0),
+        "standard": (1.0, 0.5, 0, 0.5, 0),
+        "bass": (2.5, 1.5, 0, 0, -0.5),
+        "deep_bass": (3.0, 1.0, -0.5, 0, -1.0),
+        "vocal": (-1.0, -0.5, 1.5, 2.0, 1.0),
+        "clear": (-1.0, 0, 1.0, 1.5, 1.5),
+        "treble": (-1.0, -0.5, 0, 2.0, 2.5),
+        "jazz": (1.0, 1.0, 0, 1.0, 1.5),
+        "classical": (1.0, 0, 0, 1.0, 1.5),
+        "acoustic": (0.5, 0, 1.0, 1.5, 1.0),
+        "cinema": (2.0, 0, 1.0, 1.5, 0.5),
+        "night": (0, -1.0, 1.0, 0, 0),
+    }
+    SOUND_FREQUENCIES = (60, 250, 1000, 4000, 12000)
+
+    def sound_filter(preset):
+        gains = SOUND_PRESETS.get(preset)
+        if gains is None:
+            raise HTTPException(400, "Unknown sound preset")
+        if preset == "balanced":
+            return ""
+        filters = ["volume=volume=-3dB"]
+        for frequency, gain in zip(SOUND_FREQUENCIES, gains):
+            if gain:
+                filters.append("equalizer=f=%d:t=q:w=1:g=%s" % (frequency, gain))
+        return "lavfi=[" + ",".join(filters) + "]"
+
+    def sound_filter_args():
+        preset = read_settings().get("preset", "balanced")
+        value = sound_filter(preset)
+        return ["--af=" + value] if value else []
 
     def mpv_command(command, request_id=1):
         try:
@@ -336,6 +375,29 @@ def register_audio_routes(app, admin_auth, base):
         data["player_available"] = shutil.which("mpv") is not None
         return data
 
+    @router.get("/api/audio/sound", dependencies=[Depends(admin_auth)])
+    def get_sound_preset():
+        preset = read_settings().get("preset", "balanced")
+        if preset not in SOUND_PRESETS:
+            preset = "balanced"
+        return {"preset": preset, "presets": list(SOUND_PRESETS.keys()),
+                "applies_to": "server"}
+
+    @router.post("/api/audio/sound", dependencies=[Depends(admin_auth)])
+    def set_sound_preset(data: SoundPresetRequest):
+        if data.preset not in SOUND_PRESETS:
+            raise HTTPException(400, "Unknown sound preset")
+        filt = sound_filter(data.preset)
+        proc = player.get("process")
+        if proc and proc.poll() is None:
+            result = mpv_command(["af", "set", filt])
+            if result.get("error") not in (None, "success"):
+                raise HTTPException(409, "The current player could not apply this EQ profile")
+        settings = read_settings()
+        settings["preset"] = data.preset
+        write_settings(settings)
+        return {"ok": True, "preset": data.preset, "applied_live": bool(proc and proc.poll() is None)}
+
     @router.get("/api/audio/state", dependencies=[Depends(admin_auth)])
     def audio_state():
         proc = player.get("process")
@@ -412,7 +474,7 @@ def register_audio_routes(app, admin_auth, base):
                 track = resolve_track(restore_path)
                 args = ["mpv", "--no-video", "--no-terminal", "--ao=alsa",
                         "--audio-device=alsa/default", "--input-ipc-server=" + ipc_socket,
-                        "--start=" + str(max(0, alarm_restore.get("position", 0))), str(track)]
+                        "--start=" + str(max(0, alarm_restore.get("position", 0)))] + sound_filter_args() + [str(track)]
                 player["process"] = subprocess.Popen(args, stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
                 if alarm_restore.get("paused"):
@@ -461,7 +523,7 @@ def register_audio_routes(app, admin_auth, base):
             player["process"] = subprocess.Popen(
                 ["mpv", "--no-video", "--no-terminal", "--ao=alsa",
                  "--audio-device=alsa/default", "--input-ipc-server=" + ipc_socket,
-                 "--start=" + str(data.position), str(track)],
+                 "--start=" + str(data.position)] + sound_filter_args() + [str(track)],
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL, start_new_session=True)
         except OSError as exc:
