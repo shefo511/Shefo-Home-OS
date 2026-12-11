@@ -165,6 +165,7 @@ public class HomeActivity extends Activity {
     private String lastHomeArtPath = "";
     private TextView weatherCityText, weatherTempText, weatherConditionText;
     private long lastWeatherRefresh = 0;
+    private volatile long serverClockOffsetMs = 0;
     private LinearLayout deviceGrid;
     private String serverUrl, apiToken;
     private long lastInteraction;
@@ -1005,7 +1006,9 @@ public class HomeActivity extends Activity {
                 StringBuilder body = new StringBuilder(); String line;
                 while ((line = r.readLine()) != null) body.append(line);
                 r.close();
-                int value = new JSONObject(body.toString()).optInt("volume", 0);
+                JSONObject settings = new JSONObject(body.toString());
+                int value = settings.optInt("volume", 0);
+                if (settings.has("server_timestamp")) serverClockOffsetMs = (long)(settings.optDouble("server_timestamp") * 1000L) - System.currentTimeMillis();
                 runOnUiThread(() -> {
                     if (!homeVolumeSlider.isPressed() && homeVolumeSlider.getProgress() != value) homeVolumeSlider.setProgress(value);
                     homeVolumeText.setText(value + "%");
@@ -1054,6 +1057,7 @@ public class HomeActivity extends Activity {
         if (requestCode == 77) {
             GREEN = getSharedPreferences("shefo_ui_prefs", MODE_PRIVATE)
                     .getInt("accent", Color.rgb(174,255,75));
+            lastWeatherRefresh = 0;
             buildUi();
             refreshHomeAudio();
             refreshMasterVolume();
@@ -1131,7 +1135,7 @@ public class HomeActivity extends Activity {
     }
 
     private void updateClock() {
-        Date now = new Date();
+        Date now = new Date(System.currentTimeMillis() + serverClockOffsetMs);
         java.util.TimeZone cairo = java.util.TimeZone.getTimeZone("Africa/Cairo");
         boolean twelveHour = getSharedPreferences("shefo_ui_prefs", MODE_PRIVATE).getBoolean("12h", true);
         SimpleDateFormat timeFormat = new SimpleDateFormat(twelveHour ? "h:mm a" : "HH:mm", Locale.US);
