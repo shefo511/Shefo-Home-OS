@@ -1,76 +1,36 @@
 package com.shefo.homeos;
-
-import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.Intent;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Color;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
-import android.os.Bundle;
-import android.view.Gravity;
-import android.view.View;
-import android.view.WindowManager;
-import android.widget.*;
-import android.renderscript.*;
-import java.io.*;
-import java.net.HttpURLConnection;
-import java.net.URL;
-
-public class UiSettingsActivity extends Activity {
-    private static final int PICK_IMAGE=41;
-    private static int BG=Color.rgb(8,12,11), PANEL=Color.rgb(19,25,22),
-            GREEN=Color.rgb(174,255,75), WHITE=Color.rgb(239,245,239), MUTED=Color.rgb(139,151,142);
-    private EditText city;
-    private CheckBox blur, twelveHour, lightTheme;
-    private SeekBar blurAmount;
-    private int accent=GREEN;
-    private android.content.SharedPreferences prefs;
-
-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        prefs=getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE);accent=prefs.getInt("accent",GREEN);applyThemeColors();build();}
-    private void applyThemeColors(){boolean light=prefs.getBoolean("light_theme",false);BG=light?Color.rgb(238,242,239):Color.rgb(8,12,11);PANEL=light?Color.WHITE:Color.rgb(19,25,22);WHITE=light?Color.rgb(24,35,28):Color.rgb(239,245,239);MUTED=light?Color.rgb(91,105,96):Color.rgb(139,151,142);}
-    private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
-    private GradientDrawable card(){GradientDrawable d=new GradientDrawable();d.setColor(PANEL);d.setCornerRadius(dp(16));d.setStroke(dp(1),Color.rgb(43,57,46));return d;}
-    private TextView text(String s,int z,int c){TextView t=new TextView(this);t.setText(s);t.setTextSize(z);t.setTextColor(c);t.setGravity(Gravity.CENTER_VERTICAL);t.setIncludeFontPadding(false);return t;}
-    private LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
-    private void build(){
-        LinearLayout root=col();root.setPadding(dp(24),dp(16),dp(24),dp(16));root.setBackgroundColor(BG);
-        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back=text("‹",35,accent);back.setGravity(Gravity.CENTER);header.addView(back,new LinearLayout.LayoutParams(dp(44),dp(44)));back.setOnClickListener(v->finish());
-        LinearLayout title=col();TextView h=text("Appearance",24,WHITE);h.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.addView(h);title.addView(text("SHEFO  /  DISPLAY SETTINGS",10,MUTED));header.addView(title);root.addView(header);
-        LinearLayout wallpaper=col();wallpaper.setPadding(dp(15),dp(13),dp(15),dp(13));wallpaper.setBackground(card());LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,-2);wp.topMargin=dp(16);root.addView(wallpaper,wp);
-        TextView wh=text("Wallpaper",17,WHITE);wh.setTypeface(Typeface.DEFAULT,Typeface.BOLD);wallpaper.addView(wh);wallpaper.addView(text("Choose a local image or use an image URL. It is stored on the tablet.",11,MUTED));
-        LinearLayout buttons=new LinearLayout(this);buttons.setOrientation(0);Button local=new Button(this);local.setText("Choose image");Button link=new Button(this);link.setText("Use image URL");buttons.addView(local,new LinearLayout.LayoutParams(0,dp(46),1));buttons.addView(link,new LinearLayout.LayoutParams(0,dp(46),1));wallpaper.addView(buttons);
-        local.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/*");startActivityForResult(i,PICK_IMAGE);});
-        link.setOnClickListener(v->urlDialog());
-        blur=new CheckBox(this);blur.setText("Soft blur wallpaper (processed once, low GPU cost)");blur.setTextColor(WHITE);blur.setChecked(prefs.getBoolean("blur",true));wallpaper.addView(blur);TextView blurLabel=text("Blur strength",12,MUTED);blurLabel.setPadding(0,dp(7),0,0);wallpaper.addView(blurLabel);blurAmount=new SeekBar(this);blurAmount.setMax(24);blurAmount.setProgress(prefs.getInt("blur_radius",12));wallpaper.addView(blurAmount);
-        LinearLayout display=col();display.setPadding(dp(15),dp(13),dp(15),dp(13));display.setBackground(card());LinearLayout.LayoutParams dp1=new LinearLayout.LayoutParams(-1,-2);dp1.topMargin=dp(12);root.addView(display,dp1);
-        TextView dh=text("Display",17,WHITE);dh.setTypeface(Typeface.DEFAULT,Typeface.BOLD);display.addView(dh);
-        twelveHour=new CheckBox(this);twelveHour.setText("12-hour clock with AM / PM");twelveHour.setTextColor(WHITE);twelveHour.setChecked(prefs.getBoolean("12h",true));display.addView(twelveHour);lightTheme=new CheckBox(this);lightTheme.setText("Use Light appearance (Dark Glass is default)");lightTheme.setTextColor(WHITE);lightTheme.setChecked(prefs.getBoolean("light_theme",false));display.addView(lightTheme);
-        TextView accentTitle=text("Accent color",12,MUTED);accentTitle.setPadding(0,dp(7),0,dp(5));display.addView(accentTitle);
-        LinearLayout colors=new LinearLayout(this);colors.setOrientation(0);display.addView(colors);
-        addColor(colors,"Green",Color.rgb(174,255,75));addColor(colors,"Blue",Color.rgb(92,190,255));addColor(colors,"Amber",Color.rgb(255,190,80));
-        LinearLayout weather=col();weather.setPadding(dp(15),dp(13),dp(15),dp(13));weather.setBackground(card());LinearLayout.LayoutParams wlp=new LinearLayout.LayoutParams(-1,-2);wlp.topMargin=dp(12);root.addView(weather,wlp);
-        TextView wtitle=text("Weather widget",17,WHITE);wtitle.setTypeface(Typeface.DEFAULT,Typeface.BOLD);weather.addView(wtitle);
-        weather.addView(text("Enter a city for the Home screen forecast.",11,MUTED));
-        city=new EditText(this);city.setSingleLine(true);city.setTextColor(WHITE);city.setHintTextColor(MUTED);city.setHint("e.g. Giza, Egypt");city.setText(prefs.getString("weather_city",""));weather.addView(city);
-        Button save=new Button(this);save.setText("Save appearance");LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(48));sp.topMargin=dp(13);root.addView(save,sp);
-        save.setOnClickListener(v->{prefs.edit().putBoolean("blur",blur.isChecked()).putBoolean("12h",twelveHour.isChecked()).putBoolean("light_theme",lightTheme.isChecked()).putInt("blur_radius",Math.max(1,blurAmount.getProgress())).putInt("accent",accent).putString("weather_city",city.getText().toString().trim()).apply();Toast.makeText(this,"Appearance saved. Return Home to apply.",Toast.LENGTH_SHORT).show();finish();});
-        setContentView(root);
-    }
-    private void addColor(LinearLayout row,String name,int color){Button b=new Button(this);b.setText(name);b.setTextColor(color);row.addView(b,new LinearLayout.LayoutParams(0,dp(43),1));b.setOnClickListener(v->{accent=color;Toast.makeText(this,name+" selected",Toast.LENGTH_SHORT).show();});}
-    private void urlDialog(){EditText input=new EditText(this);input.setSingleLine(true);input.setHint("https://example.com/wallpaper.jpg");new AlertDialog.Builder(this).setTitle("Wallpaper URL").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->download(input.getText().toString().trim())).show();}
-    private void download(String url){if(!url.startsWith("https://")&&!url.startsWith("http://")){Toast.makeText(this,"Enter a valid http(s) image URL",Toast.LENGTH_LONG).show();return;}Toast.makeText(this,"Downloading wallpaper…",Toast.LENGTH_SHORT).show();new Thread(()->{try{HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(10000);c.setReadTimeout(15000);InputStream in=c.getInputStream();File file=new File(getFilesDir(),"shefo-wallpaper.jpg");copyAndProcess(in,file);in.close();c.disconnect();runOnUiThread(()->Toast.makeText(this,"Wallpaper saved",Toast.LENGTH_SHORT).show());}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Wallpaper download failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}},"shefo-wallpaper-download").start();}
-    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==PICK_IMAGE&&resultCode==RESULT_OK&&data!=null){Uri uri=data.getData();new Thread(()->{try{InputStream in=getContentResolver().openInputStream(uri);File file=new File(getFilesDir(),"shefo-wallpaper.jpg");copyAndProcess(in,file);in.close();runOnUiThread(()->Toast.makeText(this,"Wallpaper saved",Toast.LENGTH_SHORT).show());}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Image import failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}},"shefo-wallpaper-import").start();}}
-    private void copyAndProcess(InputStream in,File out)throws Exception{
-        Bitmap original=BitmapFactory.decodeStream(in);if(original==null)throw new IOException("Unsupported image");
-        int w=original.getWidth(),h=original.getHeight();float scale=Math.min(1f,800f/Math.max(w,h));int nw=Math.max(1,(int)(w*scale)),nh=Math.max(1,(int)(h*scale));
-        Bitmap small=Bitmap.createScaledBitmap(original,nw,nh,true);if(small!=original)original.recycle();
-        Bitmap result=small;
-        if(blur.isChecked()){RenderScript rs=RenderScript.create(this);Allocation input=Allocation.createFromBitmap(rs,small);Allocation output=Allocation.createTyped(rs,input.getType());ScriptIntrinsicBlur script=ScriptIntrinsicBlur.create(rs,Element.U8_4(rs));script.setRadius(Math.max(1f,Math.min(25f,prefs.getInt("blur_radius",12))));script.setInput(input);script.forEach(output);Bitmap blurred=Bitmap.createBitmap(nw,nh,Bitmap.Config.ARGB_8888);output.copyTo(blurred);input.destroy();output.destroy();script.destroy();rs.destroy();small.recycle();result=blurred;}
-        FileOutputStream fos=new FileOutputStream(out);result.compress(Bitmap.CompressFormat.JPEG,82,fos);fos.flush();fos.close();result.recycle();
-    }
+import android.app.Activity;import android.app.AlertDialog;import android.content.Intent;import android.graphics.Bitmap;import android.graphics.BitmapFactory;import android.graphics.Color;import android.graphics.Typeface;import android.graphics.drawable.GradientDrawable;import android.net.Uri;import android.os.Bundle;import android.view.Gravity;import android.view.View;import android.view.WindowManager;import android.widget.*;import android.renderscript.*;import java.io.*;
+public class UiSettingsActivity extends Activity{
+ private static final int PICK_IMAGE=41;private static int BG=0xFF080C0B,PANEL=0xE8131916,ACCENT=0xFFAEFF4B,WHITE=0xFFEFF5EF,MUTED=0xFF8B978E;
+ private EditText city;private CheckBox blur,twelveHour;private SeekBar blurAmount;private int theme=0;private android.content.SharedPreferences prefs;private LinearLayout paletteGrid;private TextView selectedTheme;
+ @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);prefs=getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE);theme=prefs.getInt("theme",prefs.getBoolean("light_theme",false)?2:0);applyThemeColors();build();}
+ private void applyThemeColors(){int[] c=ShefoTheme.palette(theme);BG=c[0];PANEL=c[1];WHITE=c[3];MUTED=c[4];ACCENT=c[5];}
+ private int dp(int n){return(int)(n*getResources().getDisplayMetrics().density+0.5f);}
+ private GradientDrawable shape(int c,int s,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(r));if(s!=Color.TRANSPARENT)d.setStroke(dp(1),s);return d;}
+ private TextView text(String s,int z,int c){TextView t=new TextView(this);t.setText(s);t.setTextSize(z);t.setTextColor(c);t.setGravity(Gravity.CENTER_VERTICAL);t.setIncludeFontPadding(false);return t;}
+ private LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
+ private TextView action(String s){TextView t=text(s,13,WHITE);t.setGravity(Gravity.CENTER);t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setBackground(shape(ShefoTheme.palette(theme)[2],ACCENT,14));t.setClickable(true);t.setFocusable(true);return t;}
+ private LinearLayout card(){LinearLayout c=col();c.setPadding(dp(15),dp(12),dp(15),dp(12));c.setBackground(shape(PANEL,Color.argb(90,ACCENT),17));return c;}
+ private void build(){
+  LinearLayout root=col();root.setPadding(dp(22),dp(12),dp(22),dp(10));root.setBackgroundColor(BG);
+  LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);TextView back=text("‹",34,ACCENT);back.setGravity(Gravity.CENTER);head.addView(back,new LinearLayout.LayoutParams(dp(44),dp(44)));back.setOnClickListener(v->finish());LinearLayout ttl=col();TextView h=text("Appearance",23,WHITE);h.setTypeface(Typeface.DEFAULT,Typeface.BOLD);ttl.addView(h);ttl.addView(text("SHEFO / DISPLAY & THEMES",10,MUTED));head.addView(ttl);root.addView(head);
+  ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);LinearLayout content=col();scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  LinearLayout themes=card();content.addView(themes);TextView th=text("Color themes",17,WHITE);th.setTypeface(Typeface.DEFAULT,Typeface.BOLD);themes.addView(th);themes.addView(text("A complete palette for Home, Music, Devices and Ambient display.",11,MUTED));
+  paletteGrid=col();LinearLayout row=null;for(int i=0;i<6;i++){if(i%3==0){row=new LinearLayout(this);row.setOrientation(0);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(54));rp.topMargin=dp(7);paletteGrid.addView(row,rp);}final int ix=i;int[] p=ShefoTheme.palette(i);TextView sw=text(ShefoTheme.name(i),11,p[3]);sw.setGravity(Gravity.CENTER);sw.setTypeface(Typeface.DEFAULT,Typeface.BOLD);sw.setBackground(shape(p[0],i==theme?Color.WHITE:p[5],13));LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,-1,1);sp.leftMargin=dp(3);sp.rightMargin=dp(3);row.addView(sw,sp);sw.setOnClickListener(v->{theme=ix;applyThemeColors();refreshPalette();});}
+  themes.addView(paletteGrid);selectedTheme=text("Selected: "+ShefoTheme.name(theme),11,ACCENT);selectedTheme.setPadding(0,dp(6),0,0);themes.addView(selectedTheme);
+  LinearLayout wallpaper=card();LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,-2);wp.topMargin=dp(9);content.addView(wallpaper,wp);TextView wh=text("Wallpaper & blur",17,WHITE);wh.setTypeface(Typeface.DEFAULT,Typeface.BOLD);wallpaper.addView(wh);wallpaper.addView(text("Blur is processed locally and reapplied when you press Apply.",11,MUTED));
+  LinearLayout actions=new LinearLayout(this);wallpaper.addView(actions);TextView local=action("Choose image"),link=action("Image URL");actions.addView(local,new LinearLayout.LayoutParams(0,dp(40),1));actions.addView(link,new LinearLayout.LayoutParams(0,dp(40),1));local.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType("image/*");startActivityForResult(i,PICK_IMAGE);});link.setOnClickListener(v->urlDialog());
+  blur=new CheckBox(this);blur.setText("Enable wallpaper blur");blur.setTextColor(WHITE);blur.setChecked(prefs.getBoolean("blur",true));wallpaper.addView(blur);TextView bl=text("Blur strength",11,MUTED);wallpaper.addView(bl);blurAmount=new SeekBar(this);blurAmount.setMax(24);blurAmount.setProgress(prefs.getInt("blur_radius",12));wallpaper.addView(blurAmount);
+  LinearLayout display=card();LinearLayout.LayoutParams dlp=new LinearLayout.LayoutParams(-1,-2);dlp.topMargin=dp(9);content.addView(display,dlp);TextView dh=text("Display",17,WHITE);dh.setTypeface(Typeface.DEFAULT,Typeface.BOLD);display.addView(dh);twelveHour=new CheckBox(this);twelveHour.setText("12-hour clock with AM / PM");twelveHour.setTextColor(WHITE);twelveHour.setChecked(prefs.getBoolean("12h",true));display.addView(twelveHour);
+  LinearLayout weather=card();LinearLayout.LayoutParams wlp=new LinearLayout.LayoutParams(-1,-2);wlp.topMargin=dp(9);content.addView(weather,wlp);TextView wt=text("Weather location",17,WHITE);wt.setTypeface(Typeface.DEFAULT,Typeface.BOLD);weather.addView(wt);weather.addView(text("Default: Giza, Egypt. Enter another city to change it.",11,MUTED));city=new EditText(this);city.setSingleLine(true);city.setTextColor(WHITE);city.setHintTextColor(MUTED);city.setHint("Giza, Egypt");city.setText(prefs.getString("weather_city","Giza, Egypt"));weather.addView(city,new LinearLayout.LayoutParams(-1,dp(42)));
+  TextView apply=action("APPLY ALL CHANGES");LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,dp(48));ap.topMargin=dp(8);root.addView(apply,ap);apply.setOnClickListener(v->applyAll());setContentView(root);
+ }
+ private void refreshPalette(){applyThemeColors();selectedTheme.setText("Selected: "+ShefoTheme.name(theme));selectedTheme.setTextColor(ACCENT);for(int i=0;i<paletteGrid.getChildCount();i++){LinearLayout row=(LinearLayout)paletteGrid.getChildAt(i);for(int j=0;j<row.getChildCount();j++){int n=i*3+j;int[] p=ShefoTheme.palette(n);TextView t=(TextView)row.getChildAt(j);t.setBackground(shape(p[0],n==theme?Color.WHITE:p[5],13));t.setTextColor(p[3]);}}}
+ private void applyAll(){String loc=city.getText().toString().trim();if(loc.length()==0)loc="Giza, Egypt";prefs.edit().putInt("theme",theme).putBoolean("light_theme",theme==2||theme==4).putInt("accent",ACCENT).putBoolean("blur",blur.isChecked()).putInt("blur_radius",blurAmount.getProgress()).putBoolean("12h",twelveHour.isChecked()).putString("weather_city",loc).apply();File src=new File(getFilesDir(),"shefo-wallpaper-original.jpg"),dst=new File(getFilesDir(),"shefo-wallpaper.jpg");try{if(!src.isFile()&&dst.isFile())copyFile(dst,src);}catch(Exception ignored){}if(src.isFile()){Toast.makeText(this,"Applying appearance…",Toast.LENGTH_SHORT).show();new Thread(()->{try{processWallpaper(src,dst,blur.isChecked(),blurAmount.getProgress());runOnUiThread(()->{Toast.makeText(this,"Appearance applied",Toast.LENGTH_SHORT).show();setResult(RESULT_OK);finish();});}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Apply failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}},"shefo-apply-ui").start();}else{setResult(RESULT_OK);finish();}}
+ private void urlDialog(){EditText e=new EditText(this);e.setSingleLine(true);e.setHint("https://example.com/wallpaper.jpg");new AlertDialog.Builder(this).setTitle("Wallpaper URL").setView(e).setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->download(e.getText().toString().trim())).show();}
+ private void download(String url){if(!url.startsWith("http://")&&!url.startsWith("https://")){Toast.makeText(this,"Enter a valid image URL",Toast.LENGTH_LONG).show();return;}new Thread(()->{try{java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();c.setConnectTimeout(10000);c.setReadTimeout(15000);InputStream in=c.getInputStream();File src=new File(getFilesDir(),"shefo-wallpaper-original.jpg");copyStream(in,src);in.close();c.disconnect();processWallpaper(src,new File(getFilesDir(),"shefo-wallpaper.jpg"),blur.isChecked(),blurAmount.getProgress());runOnUiThread(()->Toast.makeText(this,"Wallpaper saved",Toast.LENGTH_SHORT).show());}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Download failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}},"shefo-wallpaper-download").start();}
+ @Override protected void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(r==PICK_IMAGE&&c==RESULT_OK&&d!=null){Uri u=d.getData();new Thread(()->{try{InputStream in=getContentResolver().openInputStream(u);File src=new File(getFilesDir(),"shefo-wallpaper-original.jpg");copyStream(in,src);in.close();processWallpaper(src,new File(getFilesDir(),"shefo-wallpaper.jpg"),blur.isChecked(),blurAmount.getProgress());runOnUiThread(()->Toast.makeText(this,"Wallpaper imported",Toast.LENGTH_SHORT).show());}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Import failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}},"shefo-wallpaper-import").start();}}
+ private void copyStream(InputStream in,File out)throws Exception{FileOutputStream f=new FileOutputStream(out);byte[] b=new byte[8192];int n;while((n=in.read(b))>0)f.write(b,0,n);f.flush();f.close();}
+ private void copyFile(File a,File b)throws Exception{FileInputStream in=new FileInputStream(a);try{copyStream(in,b);}finally{in.close();}}
+ private void processWallpaper(File src,File dst,boolean useBlur,int radius)throws Exception{Bitmap original=BitmapFactory.decodeFile(src.getAbsolutePath());if(original==null)throw new IOException("Unsupported image");int w=original.getWidth(),h=original.getHeight();float scale=Math.min(1f,900f/Math.max(w,h));int nw=Math.max(1,(int)(w*scale)),nh=Math.max(1,(int)(h*scale));Bitmap small=Bitmap.createScaledBitmap(original,nw,nh,true);if(small!=original)original.recycle();Bitmap result=small;if(useBlur&&radius>0){RenderScript rs=RenderScript.create(this);Allocation input=Allocation.createFromBitmap(rs,small);Allocation output=Allocation.createTyped(rs,input.getType());ScriptIntrinsicBlur script=ScriptIntrinsicBlur.create(rs,Element.U8_4(rs));script.setRadius(Math.max(1f,Math.min(25f,radius)));script.setInput(input);script.forEach(output);Bitmap blurred=Bitmap.createBitmap(nw,nh,Bitmap.Config.ARGB_8888);output.copyTo(blurred);input.destroy();output.destroy();script.destroy();rs.destroy();small.recycle();result=blurred;}FileOutputStream f=new FileOutputStream(dst);result.compress(Bitmap.CompressFormat.JPEG,84,f);f.flush();f.close();result.recycle();}
 }
