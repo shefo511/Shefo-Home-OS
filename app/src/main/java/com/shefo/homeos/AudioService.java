@@ -124,7 +124,7 @@ public class AudioService extends Service {
             JSONObject b=new JSONObject();b.put("path",path);request("POST","/api/audio/play",b);
             save("path",path);save("name",name);save("artist",artist);save("output","server");saveOutput("server");save("duration",declaredDuration);save("playing",true);
             startForeground(NOTIFICATION_ID,notification());handler.removeCallbacks(ticker);handler.post(ticker);
-        }catch(Exception e){save("error",e.getMessage());}},"shefo-server-play").start();
+        }catch(Exception e){save("error",e.getMessage());save("loading",false);save("playing",false);}},"shefo-server-play").start();
     }
 
     private void pause(){
