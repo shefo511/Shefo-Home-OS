@@ -84,7 +84,7 @@ def register_audio_routes(app, admin_auth, base):
 
     def is_playback_volume(card, control):
         info = mixer_control_info(card, control)
-        match = re.search(r"(?im)^\\s*Capabilities:\\s*(.*)$", info)
+        match = re.search(r"(?im)^\s*Capabilities:\s*(.*)$", info)
         capabilities = match.group(1).lower() if match else ""
         return "pvolume" in capabilities and re.search(r"Playback", info, re.I) is not None
 
@@ -110,7 +110,7 @@ def register_audio_routes(app, admin_auth, base):
             return None, "No hardware playback volume control found"
         try:
             result = run_amixer(["-c", str(card), "sget", control], timeout=3)
-            values = re.findall(r"\\[(\\d{1,3})%\\]", result.stdout)
+            values = re.findall(r"\[(\d{1,3})%\]", result.stdout)
             if values:
                 return int(values[-1]), result.stdout.strip()
         except Exception:
