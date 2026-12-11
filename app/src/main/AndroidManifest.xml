@@ -19,6 +19,11 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".UiSettingsActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:screenOrientation="landscape"
+            android:exported="false" />
+        <activity
             android:name=".DevicesActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:screenOrientation="landscape"
