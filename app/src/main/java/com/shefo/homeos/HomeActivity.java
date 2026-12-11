@@ -490,10 +490,7 @@ public class HomeActivity extends Activity {
                     } else if (isNewerVersion(latest, installed)) {
                         new AlertDialog.Builder(this)
                             .setTitle("Shefo update available")
-                            .setMessage("Installed: " + installed + "
-Latest: " + latest + "
-
-Download and install the update?")
+                            .setMessage("Installed: " + installed + "\nLatest: " + latest + "\n\nDownload and install the update?")
                             .setNegativeButton("Later", null)
                             .setPositiveButton("Download", (d, w) -> downloadUpdate(downloadUrl, latest))
                             .show();
