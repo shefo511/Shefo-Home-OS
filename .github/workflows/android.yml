@@ -85,7 +85,7 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub Release
-        if: env.RELEASE_BUILD == 'true'
+        if: env.RELEASE_BUILD == 'true' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v0.5.0
