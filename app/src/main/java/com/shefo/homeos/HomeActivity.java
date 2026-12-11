@@ -209,6 +209,7 @@ public class HomeActivity extends Activity {
         handler.post(homeAudioTicker);
         loadHomeLibrary();
         handler.postDelayed(idleRunnable, 180000L);
+        handler.postDelayed(() -> checkForUpdates(true), 20000L);
     }
 
     private void applyThemeColors(){int[] c=ShefoTheme.colors(this);BG=c[0];PANEL=c[1];PANEL_ALT=c[2];WHITE=c[3];MUTED=c[4];GREEN=c[5];}
@@ -408,10 +409,12 @@ public class HomeActivity extends Activity {
 
 
     private static final String RELEASE_API =
-            "https://api.github.com/repos/shefo511/Shefo-Home-OS/releases/latest";
+            "https://api.github.com/repos/shefo511/Shefo-Home-OS/releases?per_page=20";
 
-    private void checkForUpdates() {
-        Toast.makeText(this, "Checking GitHub for updates…", Toast.LENGTH_SHORT).show();
+    private void checkForUpdates() { checkForUpdates(false); }
+
+    private void checkForUpdates(final boolean automatic) {
+        if (!automatic) Toast.makeText(this, "Checking GitHub for updates…", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             HttpURLConnection connection = null;
             try {
@@ -431,19 +434,48 @@ public class HomeActivity extends Activity {
                 String line;
                 while ((line = reader.readLine()) != null) body.append(line);
                 reader.close();
-                JSONObject release = new JSONObject(body.toString());
-                String tag = release.optString("tag_name", "");
-                String remoteVersion = tag.startsWith("v") ? tag.substring(1) : tag;
+                JSONArray releases = new JSONArray(body.toString());
                 String currentVersion = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-                JSONArray assets = release.optJSONArray("assets");
+                String remoteVersion = currentVersion;
                 String apkUrl = null;
-                if (assets != null) {
-                    for (int i = 0; i < assets.length(); i++) {
-                        JSONObject asset = assets.optJSONObject(i);
-                        if (asset != null && "app-release.apk".equals(asset.optString("name"))) {
-                            apkUrl = asset.optString("browser_download_url", null);
-                            break;
+                for (int r = 0; r < releases.length(); r++) {
+                    JSONObject release = releases.optJSONObject(r);
+                    if (release == null || release.optBoolean("draft", false) || release.optBoolean("prerelease", false)) continue;
+                    String tag = release.optString("tag_name", "");
+                    String candidate = tag.startsWith("v") ? tag.substring(1) : tag;
+                    JSONArray assets = release.optJSONArray("assets");
+                    String candidateUrl = null;
+                    if (assets != null) {
+                        for (int i = 0; i < assets.length(); i++) {
+                            JSONObject asset = assets.optJSONObject(i);
+                            if (asset != null && "app-release.apk".equals(asset.optString("name"))) {
+                                candidateUrl = asset.optString("browser_download_url", null);
+                                break;
+                            }
                         }
+                    }
+                    if (candidateUrl != null && isNewerVersion(candidate, remoteVersion)) {
+                        remoteVersion = candidate;
+                        apkUrl = candidateUrl;
+                    }
+                }
+                if (apkUrl == null) {
+                    for (int r = 0; r < releases.length(); r++) {
+                        JSONObject release = releases.optJSONObject(r);
+                        if (release == null || release.optBoolean("draft", false) || release.optBoolean("prerelease", false)) continue;
+                        String tag = release.optString("tag_name", "");
+                        String candidate = tag.startsWith("v") ? tag.substring(1) : tag;
+                        if (!candidate.equals(remoteVersion)) continue;
+                        JSONArray assets = release.optJSONArray("assets");
+                        if (assets == null) continue;
+                        for (int i = 0; i < assets.length(); i++) {
+                            JSONObject asset = assets.optJSONObject(i);
+                            if (asset != null && "app-release.apk".equals(asset.optString("name"))) {
+                                apkUrl = asset.optString("browser_download_url", null);
+                                break;
+                            }
+                        }
+                        break;
                     }
                 }
                 final String downloadUrl = apkUrl;
@@ -459,13 +491,13 @@ public class HomeActivity extends Activity {
                             .setNegativeButton("Later", null)
                             .setPositiveButton("Download", (d, w) -> downloadUpdate(downloadUrl, latest))
                             .show();
-                    } else {
+                    } else if (!automatic) {
                         Toast.makeText(this, "Shefo Home is up to date (" + installed + ").", Toast.LENGTH_LONG).show();
                     }
                 });
             } catch (Exception e) {
                 final String message = e.getMessage() == null ? "Update check failed" : e.getMessage();
-                runOnUiThread(() -> Toast.makeText(this, message, Toast.LENGTH_LONG).show());
+                if (!automatic) runOnUiThread(() -> Toast.makeText(this, message, Toast.LENGTH_LONG).show());
             } finally {
                 if (connection != null) connection.disconnect();
             }
