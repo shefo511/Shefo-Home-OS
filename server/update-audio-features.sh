@@ -44,4 +44,5 @@ systemctl restart shefo-core-v2.service
 sleep 2
 curl -fsS http://127.0.0.1:8001/api/health
 echo
-echo "Audio metadata, artwork, seek and state APIs installed."
+echo "Audio metadata, artwork lookup, seek and state APIs installed."
+echo "ALSA master control is configured against card 0; use the Home slider to verify read-back."
