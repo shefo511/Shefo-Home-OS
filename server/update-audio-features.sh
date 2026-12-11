@@ -41,8 +41,18 @@ else
   python3 -m py_compile "$BACKEND/audio.py" "$MAIN"
 fi
 systemctl restart shefo-core-v2.service
-sleep 2
-curl -fsS http://127.0.0.1:8001/api/health
+for attempt in $(seq 1 30); do
+  if curl -fsS --max-time 2 http://127.0.0.1:8001/api/health; then
+    break
+  fi
+  if [[ "$attempt" -eq 30 ]]; then
+    echo "Shefo Core did not become healthy within 30 seconds." >&2
+    systemctl status shefo-core-v2.service --no-pager -l || true
+    journalctl -u shefo-core-v2.service -n 40 --no-pager || true
+    exit 1
+  fi
+  sleep 1
+done
 echo
 echo "Audio metadata, artwork lookup, seek and state APIs installed."
 echo "ALSA master control is configured against card 0; use the Home slider to verify read-back."
