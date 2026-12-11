@@ -1,0 +1,117 @@
+package com.shefo.homeos;
+
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Intent;
+import android.media.MediaPlayer;
+import android.net.Uri;
+import android.os.Binder;
+import android.os.Build;
+import android.os.IBinder;
+import android.os.Handler;
+import android.os.Looper;
+import org.json.JSONObject;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.io.OutputStream;
+import java.util.Collections;
+
+/** Keeps tablet playback alive while the user navigates between Home, Audio and Devices. */
+public class AudioService extends Service {
+    public static final String PREFS="shefo_audio_state";
+    public static final String ACTION_PLAY="play", ACTION_PAUSE="pause", ACTION_RESUME="resume",
+            ACTION_SEEK="seek", ACTION_STOP="stop";
+    private static final int NOTIFICATION_ID=731;
+    private final IBinder binder=new LocalBinder();
+    private MediaPlayer player;
+    private String server, token, path="", name="", output="tablet";
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private final Runnable ticker=new Runnable(){public void run(){publishState();handler.postDelayed(this,1000);}};
+
+    public class LocalBinder extends Binder { public AudioService getService(){return AudioService.this;} }
+    @Override public IBinder onBind(Intent intent){return binder;}
+
+    @Override public void onCreate(){
+        super.onCreate();
+        android.content.SharedPreferences p=getSharedPreferences("HomeActivity",MODE_PRIVATE);
+        server=p.getString("server","http://192.168.100.5:8001");
+        token=p.getString("api_token","");
+    }
+
+    @Override public int onStartCommand(Intent intent,int flags,int startId){
+        if(intent==null)return START_STICKY;
+        String action=intent.getAction();
+        if(ACTION_PLAY.equals(action)){
+            path=intent.getStringExtra("path");name=intent.getStringExtra("name");
+            output=intent.getStringExtra("output");if(output==null)output="tablet";
+            server=intent.getStringExtra("server");token=intent.getStringExtra("token");
+            if("server".equals(output))serverPlay();else tabletPlay();
+        }else if(ACTION_PAUSE.equals(action))pause();
+        else if(ACTION_RESUME.equals(action))resume();
+        else if(ACTION_SEEK.equals(action))seek(intent.getIntExtra("position",0));
+        else if(ACTION_STOP.equals(action))stopPlayback();
+        return START_STICKY;
+    }
+
+    private void tabletPlay(){
+        try{
+            releasePlayer();player=new MediaPlayer();
+            String url=server+"/api/audio/stream?path="+URLEncoder.encode(path,"UTF-8");
+            player.setDataSource(this,Uri.parse(url),Collections.singletonMap("X-API-Token",token));
+            player.setOnPreparedListener(mp->{mp.start();startForeground(NOTIFICATION_ID,notification());publishState();});
+            player.setOnCompletionListener(mp->{save("position",0);save("playing",false);});
+            player.setOnErrorListener((mp,w,e)->{save("playing",false);return true;});
+            player.prepareAsync();save("loading",true);save("path",path);save("name",name);save("output",output);
+            handler.removeCallbacks(ticker);handler.post(ticker);
+        }catch(Exception e){save("error",e.getMessage());}
+    }
+
+    private void serverPlay(){
+        new Thread(()->{try{
+            JSONObject b=new JSONObject();b.put("path",path);request("POST","/api/audio/play",b);
+            save("path",path);save("name",name);save("output","server");save("playing",true);
+            startForeground(NOTIFICATION_ID,notification());handler.removeCallbacks(ticker);handler.post(ticker);
+        }catch(Exception e){save("error",e.getMessage());}},"shefo-server-play").start();
+    }
+
+    private void pause(){
+        if("server".equals(output)){new Thread(()->{try{request("POST","/api/audio/pause",new JSONObject());save("playing",false);}catch(Exception e){save("error",e.getMessage());}}).start();}
+        else if(player!=null&&player.isPlaying()){player.pause();publishState();}
+    }
+    private void resume(){
+        if("server".equals(output)){new Thread(()->{try{request("POST","/api/audio/resume",new JSONObject());save("playing",true);}catch(Exception e){save("error",e.getMessage());}}).start();}
+        else if(player!=null){player.start();publishState();}
+    }
+    private void seek(int position){
+        if("server".equals(output)){new Thread(()->{try{JSONObject b=new JSONObject();b.put("position",position/1000.0);request("POST","/api/audio/seek",b);}catch(Exception e){save("error",e.getMessage());}}).start();}
+        else if(player!=null)try{player.seekTo(position);}catch(Exception ignored){}
+    }
+    private void stopPlayback(){releasePlayer();save("playing",false);save("position",0);handler.removeCallbacks(ticker);stopForeground(true);stopSelf();}
+    private void publishState(){
+        try{
+            if(player!=null){save("position",player.getCurrentPosition());save("duration",player.getDuration());save("playing",player.isPlaying());save("loading",false);}
+        }catch(Exception ignored){}
+    }
+    private Notification notification(){
+        Intent open=new Intent(this,AudioActivity.class);
+        PendingIntent pi=PendingIntent.getActivity(this,0,open,PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder b=new Notification.Builder(this).setContentTitle("Shefo Home")
+                .setContentText(name==null?"Music":name).setSmallIcon(android.R.drawable.ic_media_play)
+                .setContentIntent(pi).setOngoing(true);
+        if(Build.VERSION.SDK_INT>=16)b.addAction(android.R.drawable.ic_media_pause,"Pause",
+                PendingIntent.getService(this,2,new Intent(this,AudioService.class).setAction(ACTION_PAUSE),PendingIntent.FLAG_UPDATE_CURRENT));
+        return b.build();
+    }
+    private void save(String key,Object value){getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString(key,String.valueOf(value)).apply();}
+    private void releasePlayer(){if(player!=null){try{player.stop();}catch(Exception ignored){}player.release();player=null;}}
+    private void request(String method,String path,JSONObject body)throws Exception{
+        HttpURLConnection c=(HttpURLConnection)new URL(server+path).openConnection();
+        c.setConnectTimeout(7000);c.setReadTimeout(12000);c.setRequestMethod(method);c.setRequestProperty("X-API-Token",token);
+        if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");OutputStream o=c.getOutputStream();o.write(body.toString().getBytes("UTF-8"));o.close();}
+        int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);c.disconnect();
+    }
+    @Override public void onDestroy(){handler.removeCallbacks(ticker);releasePlayer();super.onDestroy();}
+}
