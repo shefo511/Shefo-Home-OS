@@ -274,7 +274,7 @@ public class HomeActivity extends Activity {
 
         LinearLayout timeBlock = vertical();
         timeBlock.setGravity(Gravity.RIGHT);
-        clockText = text("--:--", 64, WHITE);
+        clockText = text("--:--", 52, WHITE);
         clockText.setTypeface(Typeface.DEFAULT, Typeface.NORMAL);
         dateText = text("--", 11, MUTED);
         dateText.setGravity(Gravity.RIGHT);
