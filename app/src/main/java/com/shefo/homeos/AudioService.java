@@ -34,7 +34,6 @@ public class AudioService extends Service {
     private long declaredDuration=0;
     private int savedPosition=0;
     private volatile long seekOverrideUntil=0;
-    private volatile long seekOverrideUntil=0;
     private boolean polling=false;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Runnable ticker=new Runnable(){public void run(){publishState();handler.postDelayed(this,1000);}};
