@@ -55,4 +55,4 @@ for attempt in $(seq 1 30); do
 done
 echo
 echo "Audio metadata, artwork lookup, seek and state APIs installed."
-echo "ALSA playback volume now targets the configured default mixer control used alongside the default audio device."
+echo "ALSA volume now targets a detected playback-capable mixer control and explicitly unmutes it when changed."
