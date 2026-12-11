@@ -92,7 +92,7 @@ echo "[6/6] Verifying audio API registration..."
 curl -fsS --max-time 5 "http://127.0.0.1:8001/openapi.json" | python3 -c '
 import json,sys
 paths=json.load(sys.stdin).get("paths",{})
-required={"/api/audio/library","/api/audio/library/refresh","/api/audio/settings","/api/audio/volume","/api/audio/alarm/start","/api/audio/alarm/stop"}
+required={"/api/audio/library","/api/audio/library/refresh","/api/audio/settings","/api/audio/volume","/api/audio/sound","/api/audio/alarm/start","/api/audio/alarm/stop"}
 missing=sorted(required-set(paths))
 if missing:
     print("Missing routes:", ", ".join(missing))
