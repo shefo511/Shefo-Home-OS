@@ -20,9 +20,10 @@ import java.net.*;
 import java.util.*;
 
 public class AudioActivity extends Activity {
-    private static final int BG=Color.rgb(8,12,11), PANEL=Color.rgb(19,25,22),
-            ALT=Color.rgb(24,32,27), LINE=Color.rgb(43,57,46),
-            GREEN=Color.rgb(174,255,75), WHITE=Color.rgb(239,245,239), MUTED=Color.rgb(139,151,142);
+    private static final int BG=Color.rgb(8,12,11), PANEL=Color.argb(224,19,25,22),
+            ALT=Color.argb(224,24,32,27), LINE=Color.rgb(43,57,46),
+            WHITE=Color.rgb(239,245,239), MUTED=Color.rgb(139,151,142);
+    private static int GREEN=Color.rgb(174,255,75);
     private String server,token,output="tablet";
     private LinearLayout list;
     private TextView nowPlaying,artistText,outputText,trackCount,playPause,elapsed,duration,volumeValue;
@@ -39,6 +40,7 @@ public class AudioActivity extends Activity {
         super.onCreate(b);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        GREEN=getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("accent",Color.rgb(174,255,75));
         server=getSharedPreferences("HomeActivity",MODE_PRIVATE).getString("server","http://192.168.100.5:8001");
         token=getSharedPreferences("HomeActivity",MODE_PRIVATE).getString("api_token","");
         build();loadSettingsAndLibrary();handler.post(ticker);
@@ -52,7 +54,8 @@ public class AudioActivity extends Activity {
     private TextView button(String s){TextView t=text(s,12,GREEN);t.setGravity(Gravity.CENTER);t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setBackground(surface(ALT,LINE,13));return t;}
 
     private void build(){
-        LinearLayout root=col();root.setPadding(dp(22),dp(14),dp(22),dp(12));root.setBackgroundColor(BG);
+        LinearLayout root=col();root.setPadding(dp(22),dp(14),dp(22),dp(12));java.io.File wallpaper=new java.io.File(getFilesDir(),"shefo-wallpaper.jpg");
+        if(wallpaper.isFile()){android.graphics.Bitmap bm=BitmapFactory.decodeFile(wallpaper.getAbsolutePath());if(bm!=null){android.graphics.drawable.BitmapDrawable d=new android.graphics.drawable.BitmapDrawable(getResources(),bm);d.setAlpha(118);root.setBackground(d);}else root.setBackgroundColor(BG);}else root.setBackgroundColor(BG);
         LinearLayout header=row();TextView back=text("‹",35,GREEN);back.setGravity(Gravity.CENTER);
         header.addView(back,new LinearLayout.LayoutParams(dp(42),dp(44)));back.setOnClickListener(v->finish());
         LinearLayout title=col();TextView t=text("Audio",24,WHITE);t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.addView(t);title.addView(label("SHEFO  /  MUSIC"));
