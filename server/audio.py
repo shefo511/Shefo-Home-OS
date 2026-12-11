@@ -65,51 +65,52 @@ def register_audio_routes(app, admin_auth, base):
             raise HTTPException(415, "Unsupported audio file")
         return candidate
 
-    def amixer_run(args, timeout=4):
-        errors = []
-        for prefix in (["amixer", "-D", "default"], ["amixer"]):
-            try:
-                return subprocess.run(prefix + args, capture_output=True, text=True,
-                                      timeout=timeout, check=True)
-            except (subprocess.CalledProcessError, FileNotFoundError) as exc:
-                errors.append(exc)
-        if errors:
-            raise errors[-1]
+    def run_amixer(args, timeout=4):
+        return subprocess.run(["amixer"] + args, capture_output=True, text=True,
+                              timeout=timeout, check=True)
 
-    def mixer_controls():
+    def mixer_controls(card):
         try:
-            result = amixer_run(["scontrols"], timeout=3)
+            result = run_amixer(["-c", str(card), "scontrols"], timeout=3)
             return re.findall(r"Simple mixer control '([^']+)'", result.stdout)
         except Exception:
             return []
 
-    def mixer_control_info(control):
+    def mixer_control_info(card, control):
         try:
-            return amixer_run(["sget", control], timeout=3).stdout
+            return run_amixer(["-c", str(card), "sget", control], timeout=3).stdout
         except Exception:
             return ""
 
-    def is_playback_volume(control):
-        info = mixer_control_info(control)
-        return bool(info and re.search(r"Capabilities:.*(?:pvolume|pswitch)", info, re.I)
-                    and re.search(r"Playback", info, re.I))
+    def is_playback_volume(card, control):
+        info = mixer_control_info(card, control)
+        match = re.search(r"(?im)^\\s*Capabilities:\\s*(.*)$", info)
+        capabilities = match.group(1).lower() if match else ""
+        return "pvolume" in capabilities and re.search(r"Playback", info, re.I) is not None
+
+    def active_mixer_target():
+        preferred = ("Master", "Speaker", "Headphone", "PCM", "Front", "Digital", "Line")
+        for card in range(8):
+            names = mixer_controls(card)
+            ordered = [name for name in preferred if name in names]
+            ordered += [name for name in names if name not in ordered]
+            for name in ordered:
+                if is_playback_volume(card, name):
+                    return card, name
+        return None, None
 
     def active_mixer_control():
-        names = mixer_controls()
-        preferred = ("Master", "Speaker", "Headphone", "PCM", "Front", "Digital", "Line")
-        ordered = [name for name in preferred if name in names] + [name for name in names if name not in preferred]
-        for name in ordered:
-            if is_playback_volume(name):
-                return name
-        return None
+        _, control = active_mixer_target()
+        return control
 
-    def mixer_read(control=None):
-        selected = control or active_mixer_control()
-        if not selected:
-            return None, "No playback volume control found"
+    def mixer_read(card=None, control=None):
+        if card is None or control is None:
+            card, control = active_mixer_target()
+        if card is None or control is None:
+            return None, "No hardware playback volume control found"
         try:
-            result = amixer_run(["sget", selected], timeout=3)
-            values = re.findall(r"\[(\d{1,3})%\]", result.stdout)
+            result = run_amixer(["-c", str(card), "sget", control], timeout=3)
+            values = re.findall(r"\\[(\\d{1,3})%\\]", result.stdout)
             if values:
                 return int(values[-1]), result.stdout.strip()
         except Exception:
@@ -117,8 +118,39 @@ def register_audio_routes(app, admin_auth, base):
         return None, ""
 
     def current_volume():
-        value, _ = mixer_read()
+        card, control = active_mixer_target()
+        value, _ = mixer_read(card, control)
         return value if value is not None else 0
+
+    def mixer_diagnostics():
+        cards = []
+        for card in range(8):
+            names = mixer_controls(card)
+            if not names:
+                continue
+            details = []
+            for name in names:
+                info = mixer_control_info(card, name)
+                details.append({"name": name, "playback_volume": is_playback_volume(card, name),
+                                "details": info[:1800]})
+            cards.append({"card": card, "controls": details})
+        try:
+            default_controls = run_amixer(["-D", "default", "scontrols"], timeout=3).stdout
+        except Exception as exc:
+            default_controls = str(exc)
+        try:
+            playback_devices = subprocess.run(["aplay", "-L"], capture_output=True, text=True,
+                                              timeout=4).stdout[:8000]
+        except Exception as exc:
+            playback_devices = str(exc)
+        try:
+            pcm_map = Path("/proc/asound/pcm").read_text()[:8000]
+        except Exception:
+            pcm_map = ""
+        card, control = active_mixer_target()
+        return {"selected_card": card, "selected_control": control, "cards": cards,
+                "default_controls": default_controls, "aplay_devices": playback_devices,
+                "pcm_map": pcm_map}
 
     def mpv_command(command, request_id=1):
         try:
@@ -254,6 +286,7 @@ def register_audio_routes(app, admin_auth, base):
         data = read_settings()
         data["volume"] = current_volume()
         data["volume_control"] = active_mixer_control() or ""
+        data["volume_card"], _ = active_mixer_target()
         data["mixer_controls"] = mixer_controls()
         data["server_timestamp"] = time.time()
         data["player_available"] = shutil.which("mpv") is not None
@@ -280,25 +313,31 @@ def register_audio_routes(app, admin_auth, base):
         write_settings({"output": data.output})
         return {"ok": True, "output": data.output}
 
+    @router.get("/api/audio/diagnostics", dependencies=[Depends(admin_auth)])
+    def audio_diagnostics():
+        return mixer_diagnostics()
+
     @router.post("/api/audio/volume", dependencies=[Depends(admin_auth)])
     def set_audio_volume(data: VolumeRequest):
-        control = active_mixer_control()
-        if not control:
-            raise HTTPException(503, "No ALSA playback volume control found; available controls: " + ", ".join(mixer_controls()))
+        card, control = active_mixer_target()
+        if card is None or control is None:
+            details = mixer_diagnostics()
+            raise HTTPException(503, "No playback mixer control detected. Diagnostics: " + json.dumps(details)[:2500])
         try:
-            # Explicitly unmute the playback path as well as setting its level.
-            amixer_run(["sset", control, str(data.volume) + "%", "unmute"], timeout=4)
-            actual, raw = mixer_read(control)
+            run_amixer(["-c", str(card), "sset", control, str(data.volume) + "%", "unmute"], timeout=4)
+            actual, raw = mixer_read(card, control)
             if actual is None:
-                raise HTTPException(500, control + " playback mixer read-back failed")
-            if abs(actual-data.volume)>2:
-                raise HTTPException(409, "ALSA " + control + " stayed at " + str(actual) + "% after requesting " + str(data.volume) + "%")
+                raise HTTPException(500, "ALSA card " + str(card) + " / " + control + " read-back failed")
+            if abs(actual-data.volume) > 2:
+                raise HTTPException(409, "ALSA card " + str(card) + " / " + control +
+                                    " stayed at " + str(actual) + "% after requesting " + str(data.volume) + "%")
         except FileNotFoundError:
             raise HTTPException(503, "amixer is not installed")
         except subprocess.CalledProcessError as exc:
-            detail = (exc.stderr or exc.stdout or str(exc) or "Mixer error")[-300:]
+            detail = (exc.stderr or exc.stdout or str(exc) or "Mixer error")[-500:]
             raise HTTPException(500, detail)
-        return {"ok": True, "volume": actual, "control": control, "verified": True}
+        return {"ok": True, "volume": actual, "control": control,
+                "card": card, "verified": True}
 
     @router.post("/api/audio/play", dependencies=[Depends(admin_auth)])
     def play_audio(data: PlayRequest):
