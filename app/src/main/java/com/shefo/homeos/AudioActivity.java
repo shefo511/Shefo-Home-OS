@@ -92,11 +92,23 @@ public class AudioActivity extends Activity {
         setContentView(root);
     }
     private void addControl(LinearLayout row,TextView v,float weight){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(40),weight);p.setMargins(dp(3),0,dp(3),0);row.addView(v,p);}
-    private void loadSettingsAndLibrary(){new Thread(()->{try{
-        JSONObject settings=get("/api/audio/settings");JSONArray found=new JSONArray(getText("/api/audio/library"));
-        runOnUiThread(()->{output=settings.optString("output","tablet");getSharedPreferences("shefo_audio_routing",MODE_PRIVATE).edit().putString("output",output).apply();outputText.setText(output.toUpperCase(Locale.US)+"  ▾");tracks=found;renderTracks();volume.setProgress(settings.optInt("volume",0));volumeValue.setText(settings.optInt("volume",0)+"%");restoreCurrentTrack();});
-    }catch(Exception e){runOnUiThread(()->{trackCount.setText("OFFLINE");TextView error=text("Can't load music library. Check Core connection and API token.",13,MUTED);list.addView(error);});}},"shefo-audio-load").start();}
-    private void refreshLibrary(){trackCount.setText("SCANNING…");new Thread(()->{try{JSONArray fresh=new JSONArray(getText("/api/audio/library"));runOnUiThread(()->{tracks=fresh;renderTracks();restoreCurrentTrack();Toast.makeText(this,"Music library refreshed",Toast.LENGTH_SHORT).show();});}catch(Exception e){runOnUiThread(()->{trackCount.setText("OFFLINE");Toast.makeText(this,"Library refresh failed: "+e.getMessage(),Toast.LENGTH_LONG).show();});}},"shefo-library-refresh").start();}
+    private void loadSettingsAndLibrary(){
+        try{String cached=getSharedPreferences("shefo_music_cache",MODE_PRIVATE).getString("items","");if(cached.length()>2){tracks=new JSONArray(cached);renderTracks();restoreCurrentTrack();trackCount.setText(tracks.length()+" TRACKS · CACHED");}}catch(Exception ignored){}
+        new Thread(()->{try{
+            JSONObject settings=get("/api/audio/settings");JSONArray found=new JSONArray(getText("/api/audio/library"));
+            getSharedPreferences("shefo_music_cache",MODE_PRIVATE).edit().putString("items",found.toString()).putLong("updated",System.currentTimeMillis()).apply();
+            runOnUiThread(()->{output=settings.optString("output","tablet");getSharedPreferences("shefo_audio_routing",MODE_PRIVATE).edit().putString("output",output).apply();outputText.setText(output.toUpperCase(Locale.US)+"  ▾");tracks=found;renderTracks();volume.setProgress(settings.optInt("volume",0));volumeValue.setText(settings.optInt("volume",0)+"%");restoreCurrentTrack();});
+        }catch(Exception e){runOnUiThread(()->{if(tracks.length()==0){trackCount.setText("OFFLINE");list.addView(text("Can't load music library. Check Core connection and API token.",13,MUTED));}});}},"shefo-audio-load").start();
+    }
+    private void refreshLibrary(){
+        trackCount.setText("SCANNING…");
+        new Thread(()->{try{
+            request("POST","/api/audio/library/refresh","{}");
+            JSONArray fresh=new JSONArray(getText("/api/audio/library"));
+            getSharedPreferences("shefo_music_cache",MODE_PRIVATE).edit().putString("items",fresh.toString()).putLong("updated",System.currentTimeMillis()).apply();
+            runOnUiThread(()->{tracks=fresh;renderTracks();restoreCurrentTrack();Toast.makeText(this,"Music library refreshed · "+fresh.length()+" tracks",Toast.LENGTH_SHORT).show();});
+        }catch(Exception e){runOnUiThread(()->{trackCount.setText("OFFLINE");Toast.makeText(this,"Library refresh failed: "+e.getMessage(),Toast.LENGTH_LONG).show();});}},"shefo-library-refresh").start();
+    }
     private void restoreCurrentTrack(){String p=getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("path","");for(int i=0;i<tracks.length();i++){JSONObject item=tracks.optJSONObject(i);if(item!=null&&p.equals(item.optString("path"))){current=i;showTrack(i);break;}}}
     private void renderTracks(){list.removeAllViews();trackCount.setText(tracks.length()+" TRACKS");if(tracks.length()==0){list.addView(text("No music files found.",13,MUTED));return;}
         for(int i=0;i<tracks.length();i++){JSONObject o=tracks.optJSONObject(i);if(o==null)continue;final int n=i;LinearLayout item=row();item.setPadding(dp(9),dp(8),dp(9),dp(8));item.setBackground(surface(ALT,Color.rgb(34,45,37),12));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(6);list.addView(item,p);
