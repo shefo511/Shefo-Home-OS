@@ -173,6 +173,10 @@ public class HomeActivity extends Activity {
     private boolean ambient = false;
     private volatile boolean refreshing = false;
 
+    private final Runnable homeAudioTicker = new Runnable() {
+        @Override public void run() { refreshHomeAudio(); handler.postDelayed(this, 1000); }
+    };
+
     private final Runnable refreshRunnable = new Runnable() {
         @Override public void run() {
             updateClock();
@@ -197,6 +201,7 @@ public class HomeActivity extends Activity {
         GREEN = getSharedPreferences("shefo_ui_prefs", MODE_PRIVATE).getInt("accent", Color.rgb(174,255,75));
         buildUi();
         handler.post(refreshRunnable);
+        handler.post(homeAudioTicker);
     }
 
     private int dp(float value) {
@@ -1062,6 +1067,7 @@ public class HomeActivity extends Activity {
             buildUi();
             refreshHomeAudio();
             refreshMasterVolume();
+            refreshWeather();
             refreshCore();
         }
     }
@@ -1164,6 +1170,7 @@ public class HomeActivity extends Activity {
 
     @Override protected void onDestroy() {
         handler.removeCallbacks(refreshRunnable);
+        handler.removeCallbacks(homeAudioTicker);
         super.onDestroy();
     }
 }
