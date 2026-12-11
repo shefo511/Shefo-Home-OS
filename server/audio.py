@@ -156,7 +156,7 @@ def register_audio_routes(app, admin_auth, base):
                     value = tags.get(key)
                     if value:
                         art = value[0] if isinstance(value, list) else value
-                        data = getattr(art, "data", bytes(art))
+                        data = art.data if hasattr(art, "data") else bytes(art)
                         mime = getattr(art, "mime", "image/jpeg")
                         return Response(content=data, media_type=mime)
         except Exception:
