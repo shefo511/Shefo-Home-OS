@@ -14,7 +14,7 @@ public class UiSettingsActivity extends Activity{
  private void build(){
   LinearLayout root=col();rootView=root;root.setPadding(dp(22),dp(12),dp(22),dp(10));ShefoTheme.applyBackground(this,root);
   LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);TextView back=text("‹",34,ACCENT);back.setGravity(Gravity.CENTER);head.addView(back,new LinearLayout.LayoutParams(dp(44),dp(44)));back.setOnClickListener(v->finish());LinearLayout ttl=col();TextView h=text("Appearance",23,WHITE);h.setTypeface(ShefoTypography.get(this, Typeface.BOLD));ttl.addView(h);ttl.addView(text("SHEFO / DISPLAY & THEMES",10,MUTED));head.addView(ttl);root.addView(head);
-  ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);LinearLayout content=col();scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(Color.TRANSPARENT);scroll.setVerticalScrollBarEnabled(false);LinearLayout content=col();scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout themes=card();content.addView(themes);TextView th=text("Theme gallery",19,WHITE);th.setTypeface(ShefoTypography.get(this, Typeface.BOLD));themes.addView(th);themes.addView(text("Every theme includes its own wallpaper, surfaces, accent colors and visual character. Choose Light or Dark.",11,MUTED));
   paletteGrid=col();
   addThemeGroup("DARK THEMES",new int[]{0,1,3,5,6,7});

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.view.View;
 
 public final class ShefoTheme {
@@ -57,12 +58,41 @@ public final class ShefoTheme {
     public static int cornerRadius(int n,int base) { if(isApple(n))return Math.max(base,22);if(n==7)return Math.max(7,base-5);if(n==4||n==9)return Math.max(8,base-3);return base+2; }
     public static int[] wallpaper(int n) { if(n<0||n>=WALLPAPERS.length)n=0;return WALLPAPERS[n].clone(); }
 
+    private static int tint(int color, int alpha) {
+        return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color));
+    }
+
+    private static GradientDrawable glow(int color, int alpha, float centerX, float centerY, float radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        d.setGradientCenter(centerX, centerY);
+        d.setGradientRadius(radius);
+        d.setColors(new int[] { tint(color, alpha), Color.TRANSPARENT });
+        return d;
+    }
+
     public static void applyBackground(Context c, View view) {
-        int theme=c.getSharedPreferences("shefo_ui_prefs",Context.MODE_PRIVATE).getInt("theme",0);
-        int[] w=wallpaper(theme);
-        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,w);
-        d.setGradientType(GradientDrawable.LINEAR_GRADIENT);
-        view.setBackground(d);
+        int selected = c.getSharedPreferences("shefo_ui_prefs", Context.MODE_PRIVATE).getInt("theme", 0);
+        if (selected < 0 || selected >= P.length) selected = 0;
+
+        // A layered, theme-specific wallpaper. The base gradient keeps the palette,
+        // while two soft radial glows add depth without obscuring the dashboard.
+        int[] colors = wallpaper(selected);
+        int accent = P[selected][5];
+        int secondary = P[selected][4];
+        GradientDrawable base = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
+        base.setGradientType(GradientDrawable.LINEAR_GRADIENT);
+
+        boolean dark = isDark(selected);
+        int glowAlpha = dark ? 72 : 42;
+        int softAlpha = dark ? 38 : 24;
+        LayerDrawable wallpaper = new LayerDrawable(new android.graphics.drawable.Drawable[] {
+            base,
+            glow(accent, glowAlpha, 0.88f, 0.12f, 620f),
+            glow(secondary, softAlpha, 0.12f, 0.92f, 760f)
+        });
+        view.setBackground(wallpaper);
     }
 
     public static int surfaceStroke(int n) {
