@@ -257,6 +257,8 @@ public class HomeActivity extends Activity {
     }
 
     private void buildUi() {
+        int selectedTheme=getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0);
+        if(ShefoTheme.isApple(selectedTheme)){buildAppleHomeUi();return;}
         LinearLayout root = vertical();
         applyHomeBackground(root);
         LinearLayout content = vertical();
@@ -352,6 +354,69 @@ public class HomeActivity extends Activity {
         root.addView(createBottomNavigation());
         setContentView(root);
         updateClock();
+    }
+
+    // Apple Home-inspired landscape dashboard. This is a layout variant, not only a palette.
+    private void buildAppleHomeUi() {
+        LinearLayout root=horizontal();
+        applyHomeBackground(root);
+        LinearLayout sidebar=vertical();
+        sidebar.setPadding(dp(12),dp(18),dp(10),dp(12));
+        sidebar.setBackground(surface(Color.argb(218,Color.red(PANEL),Color.green(PANEL),Color.blue(PANEL)),ShefoTheme.surfaceStroke( getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),22));
+        LinearLayout.LayoutParams sideParams=new LinearLayout.LayoutParams(dp(154),-1);
+        sideParams.setMargins(dp(10),dp(10),dp(8),dp(10));
+        root.addView(sidebar,sideParams);
+        TextView logo=text("⌂  SHEFO",19,WHITE);logo.setTypeface(Typeface.DEFAULT,Typeface.BOLD);sidebar.addView(logo);
+        TextView homeLabel=eyebrow("MY HOME");homeLabel.setPadding(dp(5),dp(18),0,dp(8));sidebar.addView(homeLabel);
+        addAppleNav(sidebar,"⌂","Home",null,true);
+        addAppleNav(sidebar,"▦","Devices",DevicesActivity.class,false);
+        addAppleNav(sidebar,"♫","Music",AudioActivity.class,false);
+        addAppleNav(sidebar,"◷","Alarms",AlarmActivity.class,false);
+        View spacer=new View(this);sidebar.addView(spacer,new LinearLayout.LayoutParams(1,0,1));
+        addAppleNav(sidebar,"⚙","Appearance",UiSettingsActivity.class,false);
+        TextView local=text("LOCAL NETWORK\nSHEFO CORE V2",9,MUTED);local.setPadding(dp(5),dp(12),0,0);sidebar.addView(local);
+
+        LinearLayout main=vertical();
+        LinearLayout.LayoutParams mainParams=new LinearLayout.LayoutParams(0,-1,1);
+        mainParams.setMargins(0,dp(10),dp(12),dp(10));root.addView(main,mainParams);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout content=vertical();content.setPadding(dp(14),dp(8),dp(14),dp(12));scroll.addView(content);
+        LinearLayout header=horizontal();
+        LinearLayout heading=vertical();
+        TextView title=text("My Home",29,WHITE);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);heading.addView(title);
+        TextView subtitle=text("Your home, at a glance.",11,MUTED);subtitle.setPadding(0,dp(4),0,0);heading.addView(subtitle);
+        header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout clock=vertical();clock.setGravity(Gravity.RIGHT);
+        clockText=text("--:--",32,WHITE);dateText=text("--",10,MUTED);dateText.setGravity(Gravity.RIGHT);
+        clock.addView(clockText);clock.addView(dateText);header.addView(clock);
+        ImageView settings=new ImageView(this);settings.setImageResource(android.R.drawable.ic_menu_preferences);settings.setColorFilter(GREEN);settings.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),22));
+        LinearLayout.LayoutParams setP=new LinearLayout.LayoutParams(dp(42),dp(42));setP.leftMargin=dp(12);header.addView(settings,setP);settings.setOnClickListener(v->showSettingsDialog());
+        content.addView(header);
+        LinearLayout categories=horizontal();LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(76));cp.topMargin=dp(16);cp.bottomMargin=dp(13);
+        categories.addView(statusCard("CORE SERVER","CHECKING…",true),new LinearLayout.LayoutParams(0,-1,1));
+        View gap=new View(this);categories.addView(gap,new LinearLayout.LayoutParams(dp(8),1));
+        categories.addView(statusCard("ESP8266","WAITING…",false),new LinearLayout.LayoutParams(0,-1,1));
+        LinearLayout count=vertical();count.setPadding(dp(13),dp(10),dp(13),dp(8));count.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),18));
+        count.addView(eyebrow("CONNECTED"));deviceCountText=text("— devices",17,WHITE);deviceCountText.setTypeface(Typeface.DEFAULT,Typeface.BOLD);count.addView(deviceCountText);
+        categories.addView(gapCopy(),new LinearLayout.LayoutParams(dp(8),1));categories.addView(count,new LinearLayout.LayoutParams(0,-1,1));content.addView(categories,cp);
+        addHomeWidgets(content);
+        LinearLayout section=horizontal();TextView fav=text("Favorites",20,WHITE);fav.setTypeface(Typeface.DEFAULT,Typeface.BOLD);section.addView(fav,new LinearLayout.LayoutParams(0,-2,1));
+        TextView live=text("LIVE",9,GREEN);live.setTypeface(Typeface.DEFAULT,Typeface.BOLD);live.setPadding(dp(10),dp(6),dp(10),dp(6));live.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),20));section.addView(live);
+        LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(-1,-2);slp.topMargin=dp(12);slp.bottomMargin=dp(9);content.addView(section,slp);
+        deviceGrid=vertical();deviceGrid.setPadding(0,0,0,dp(4));deviceListText=text("Connecting to your home…",13,MUTED);deviceListText.setPadding(dp(15),dp(18),dp(15),dp(18));deviceListText.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),18));deviceGrid.addView(deviceListText);content.addView(deviceGrid);
+        infoText=text("LOCAL NETWORK  •  AUTO REFRESH 30 SEC",9,MUTED);infoText.setGravity(Gravity.CENTER);infoText.setPadding(0,dp(12),0,0);content.addView(infoText);
+        main.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        setContentView(root);updateClock();
+    }
+
+    private View gapCopy(){View v=new View(this);return v;}
+    private void addAppleNav(LinearLayout parent,String glyph,String label,Class<?> target,boolean selected){
+        LinearLayout item=horizontal();item.setPadding(dp(9),dp(9),dp(6),dp(9));
+        item.setBackground(surface(selected?Color.argb(45,Color.red(GREEN),Color.green(GREEN),Color.blue(GREEN)):Color.TRANSPARENT,selected?ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)):Color.TRANSPARENT,13));
+        TextView icon=text(glyph,17,selected?GREEN:MUTED);item.addView(icon,new LinearLayout.LayoutParams(dp(25),-2));
+        TextView name=text(label,12,selected?WHITE:MUTED);name.setTypeface(Typeface.DEFAULT,selected?Typeface.BOLD:Typeface.NORMAL);item.addView(name);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(42));lp.topMargin=dp(3);parent.addView(item,lp);
+        if(target!=null)item.setOnClickListener(v->startActivity(new Intent(this,target)));
     }
 
     private View statusCard(String title, String initial, boolean server) {
@@ -985,7 +1050,7 @@ public class HomeActivity extends Activity {
                 return;
             }
         }
-        root.setBackgroundColor(BG);
+        ShefoTheme.applyBackground(this,root);
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
