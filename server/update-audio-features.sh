@@ -5,6 +5,8 @@ BACKEND="$BASE/backend"
 MAIN="$BACKEND/main.py"
 [[ "$(id -u)" -eq 0 ]] || { echo "Run with sudo"; exit 1; }
 [[ -f "$MAIN" ]] || { echo "Shefo Core V2 not found"; exit 1; }
+apt-get update -y
+DEBIAN_FRONTEND=noninteractive apt-get install -y mpv
 STAMP="$(date +%Y%m%d-%H%M%S)"
 cp -a "$MAIN" "$MAIN.backup-$STAMP"
 if [[ -f "$BACKEND/audio.py" ]]; then cp -a "$BACKEND/audio.py" "$BACKEND/audio.py.backup-$STAMP"; fi
