@@ -9,6 +9,9 @@ import time
 import hashlib
 import urllib.parse
 import urllib.request
+import wave
+import struct
+import math
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -38,6 +41,7 @@ def register_audio_routes(app, admin_auth, base):
     settings_file = Path(base) / "data" / "audio.json"
     ipc_socket = "/tmp/shefo-core-audio.sock"
     player = {"process": None}
+    alarm_player = {"process": None}
 
     def read_settings():
         try:
@@ -312,8 +316,53 @@ def register_audio_routes(app, admin_auth, base):
             raise HTTPException(400, "Invalid audio output")
         if data.output != "server":
             stop_player()
+            stop_alarm_player()
         write_settings({"output": data.output})
         return {"ok": True, "output": data.output}
+
+    def stop_alarm_player():
+        proc = alarm_player.get("process")
+        if proc and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+        alarm_player["process"] = None
+
+    @router.post("/api/audio/alarm/start", dependencies=[Depends(admin_auth)])
+    def start_alarm_audio():
+        if read_settings().get("output") != "server":
+            raise HTTPException(409, "Select Server speakers before starting a server alarm")
+        if not shutil.which("mpv"):
+            raise HTTPException(503, "mpv is not installed")
+        stop_alarm_player()
+        tone_file = Path(base) / "data" / "shefo-alarm-tone.wav"
+        tone_file.parent.mkdir(parents=True, exist_ok=True)
+        if not tone_file.is_file():
+            rate = 22050
+            with wave.open(str(tone_file), "wb") as wav:
+                wav.setnchannels(1); wav.setsampwidth(2); wav.setframerate(rate)
+                frames = bytearray()
+                for n in range(rate * 3):
+                    t = n / float(rate)
+                    sample = int(7000 * math.sin(2 * math.pi * 880 * t)) if (t % 1.5) < 0.8 else 0
+                    frames.extend(struct.pack("<h", sample))
+                wav.writeframes(bytes(frames))
+        try:
+            alarm_player["process"] = subprocess.Popen(
+                ["mpv", "--no-video", "--no-terminal", "--ao=alsa",
+                 "--audio-device=alsa/default", "--loop-file=inf", str(tone_file)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError as exc:
+            raise HTTPException(500, "Could not start ALSA alarm: " + str(exc))
+        return {"ok": True, "output": "server", "volume": current_volume()}
+
+    @router.post("/api/audio/alarm/stop", dependencies=[Depends(admin_auth)])
+    def stop_alarm_audio():
+        stop_alarm_player()
+        return {"ok": True}
 
     @router.get("/api/audio/diagnostics", dependencies=[Depends(admin_auth)])
     def audio_diagnostics():
