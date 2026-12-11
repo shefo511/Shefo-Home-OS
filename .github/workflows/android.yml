@@ -18,6 +18,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate server audio backend
+        run: python3 -m py_compile server/audio.py
+
       - name: Set up JDK 17 for Android SDK manager
         uses: actions/setup-java@v4
         with:
@@ -79,8 +82,8 @@ jobs:
         if: env.RELEASE_BUILD == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.3.9
-          name: Shefo Home OS v0.3.9
+          tag_name: v0.4.0
+          name: Shefo Home OS v0.4.0
           target_commitish: main
           files: app/build/outputs/apk/release/app-release.apk
           overwrite_files: true
