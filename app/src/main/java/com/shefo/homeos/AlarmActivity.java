@@ -1,82 +1,20 @@
 package com.shefo.homeos;
-
-import android.app.Activity;
-import android.app.AlertDialog;
-import android.app.TimePickerDialog;
-import android.graphics.Color;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.os.Bundle;
-import android.view.Gravity;
-import android.view.View;
-import android.view.WindowManager;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
-import android.widget.Toast;
-import org.json.JSONArray;
-import org.json.JSONObject;
-import java.text.SimpleDateFormat;
-import java.util.Calendar;
-import java.util.Date;
-import java.util.Locale;
-
-public class AlarmActivity extends Activity {
-    private static final int BG=Color.rgb(8,12,11), PANEL=Color.rgb(19,25,22), GREEN=Color.rgb(174,255,75), WHITE=Color.rgb(239,245,239), MUTED=Color.rgb(139,151,142);
-    private LinearLayout alarmList;
-    private JSONArray alarms;
-
-    private int dp(int v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
-    private TextView text(String value,int size,int color){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER_VERTICAL);t.setIncludeFontPadding(false);return t;}
-    private GradientDrawable surface(int color,int stroke,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));d.setStroke(dp(1),stroke);return d;}
-
-    @Override public void onCreate(Bundle state){
-        super.onCreate(state);
-        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        load();build();
-    }
-    private void load(){try{alarms=new JSONArray(getSharedPreferences("shefo_alarms",MODE_PRIVATE).getString("items","[]"));}catch(Exception e){alarms=new JSONArray();}}
-    private void save(){getSharedPreferences("shefo_alarms",MODE_PRIVATE).edit().putString("items",alarms.toString()).apply();}
-
-    private void build(){
-        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(22),dp(12),dp(22),dp(12));root.setBackgroundColor(BG);
-        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back=text("‹",34,GREEN);back.setGravity(Gravity.CENTER);header.addView(back,new LinearLayout.LayoutParams(dp(46),dp(48)));back.setOnClickListener(v->finish());
-        LinearLayout title=new LinearLayout(this);title.setOrientation(LinearLayout.VERTICAL);TextView heading=text("Alarm Center",23,WHITE);heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.addView(heading);title.addView(text("SHEFO  /  LOCAL SCHEDULE",10,MUTED));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        TextView add=text("+  ADD ALARM",12,GREEN);add.setGravity(Gravity.CENTER);add.setTypeface(Typeface.DEFAULT,Typeface.BOLD);add.setPadding(dp(14),0,dp(14),0);add.setBackground(surface(PANEL,GREEN,14));header.addView(add,new LinearLayout.LayoutParams(-2,dp(42)));add.setOnClickListener(v->chooseTime());root.addView(header);
-        TextView note=text("Alarms are stored on this tablet and scheduled locally.",11,MUTED);LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,dp(34));np.topMargin=dp(8);root.addView(note,np);
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);alarmList=new LinearLayout(this);alarmList.setOrientation(LinearLayout.VERTICAL);scroll.addView(alarmList);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        renderAlarms();setContentView(root);
-    }
-
-    private void chooseTime(){
-        Calendar now=Calendar.getInstance();
-        TimePickerDialog picker=new TimePickerDialog(this,(view,hour,minute)->{
-            Calendar when=Calendar.getInstance();when.set(Calendar.HOUR_OF_DAY,hour);when.set(Calendar.MINUTE,minute);when.set(Calendar.SECOND,0);when.set(Calendar.MILLISECOND,0);
-            if(when.getTimeInMillis()<=System.currentTimeMillis())when.add(Calendar.DAY_OF_YEAR,1);
-            try{
-                JSONObject item=new JSONObject();long id=System.currentTimeMillis();item.put("id",id);item.put("time",when.getTimeInMillis());item.put("label","Shefo Home alarm");
-                alarms.put(item);save();AlarmReceiver.schedule(this,item);renderAlarms();
-                Toast.makeText(this,"Alarm scheduled",Toast.LENGTH_SHORT).show();
-            }catch(Exception e){Toast.makeText(this,"Could not save alarm",Toast.LENGTH_LONG).show();}
-        },now.get(Calendar.HOUR_OF_DAY),now.get(Calendar.MINUTE),true);
-        picker.setTitle("Set alarm time");picker.show();
-    }
-
-    private void renderAlarms(){
-        alarmList.removeAllViews();
-        if(alarms.length()==0){TextView empty=text("No alarms scheduled.\n\nAdd an alarm to get started.",15,MUTED);empty.setGravity(Gravity.CENTER);alarmList.addView(empty,new LinearLayout.LayoutParams(-1,dp(180)));return;}
-        for(int i=0;i<alarms.length();i++){
-            JSONObject item=alarms.optJSONObject(i);if(item==null)continue;
-            final long id=item.optLong("id");long time=item.optLong("time");
-            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(15),dp(10),dp(12),dp(10));row.setBackground(surface(PANEL,Color.rgb(43,57,46),17));
-            LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(76));rp.topMargin=dp(7);alarmList.addView(row,rp);
-            LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);TextView clock=text(new SimpleDateFormat("h:mm a",Locale.getDefault()).format(new Date(time)),25,WHITE);clock.setTypeface(Typeface.DEFAULT,Typeface.BOLD);details.addView(clock);details.addView(text(new SimpleDateFormat("EEEE, d MMMM",Locale.getDefault()).format(new Date(time)),10,MUTED));row.addView(details,new LinearLayout.LayoutParams(0,-2,1));
-            TextView remove=text("REMOVE",10,GREEN);remove.setGravity(Gravity.CENTER);remove.setTypeface(Typeface.DEFAULT,Typeface.BOLD);row.addView(remove,new LinearLayout.LayoutParams(dp(76),dp(42)));remove.setOnClickListener(v->removeAlarm(id));
-        }
-    }
-    private void removeAlarm(long id){
-        JSONArray next=new JSONArray();for(int i=0;i<alarms.length();i++){JSONObject item=alarms.optJSONObject(i);if(item!=null&&item.optLong("id")!=id)next.put(item);else if(item!=null)AlarmReceiver.cancel(this,id);}
-        alarms=next;save();renderAlarms();
-    }
+import android.app.*;import android.graphics.Color;import android.graphics.Typeface;import android.graphics.drawable.GradientDrawable;import android.os.Bundle;import android.view.Gravity;import android.view.WindowManager;import android.widget.*;import org.json.*;import java.io.*;import java.net.*;import java.util.*;import java.text.SimpleDateFormat;
+public class AlarmActivity extends Activity{
+ private static final int BG=Color.rgb(8,12,11),PANEL=Color.rgb(19,25,22),GREEN=Color.rgb(174,255,75),WHITE=Color.rgb(239,245,239),MUTED=Color.rgb(139,151,142);
+ private LinearLayout alarmList,outputChoices,volumeArea;private JSONArray alarms;private SeekBar alsaVolume;private TextView volumeValue;private String output="tablet",server,token;
+ private int dp(int v){return(int)(v*getResources().getDisplayMetrics().density+0.5f);}private TextView text(String s,int z,int c){TextView t=new TextView(this);t.setText(s);t.setTextSize(z);t.setTextColor(c);t.setGravity(Gravity.CENTER_VERTICAL);t.setIncludeFontPadding(false);return t;}private GradientDrawable surface(int c,int s,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(r));d.setStroke(dp(1),s);return d;}
+ public void onCreate(Bundle b){super.onCreate(b);getWindow().setFlags(1024,1024);server=getSharedPreferences("HomeActivity",0).getString("server","http://192.168.100.5:8001");token=getSharedPreferences("HomeActivity",0).getString("api_token","");output=getSharedPreferences("shefo_audio_routing",0).getString("output","tablet");try{alarms=new JSONArray(getSharedPreferences("shefo_alarms",0).getString("items","[]"));}catch(Exception e){alarms=new JSONArray();}build();syncSettings();}
+ private void save(){getSharedPreferences("shefo_alarms",0).edit().putString("items",alarms.toString()).apply();}
+ private void build(){LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(22),dp(12),dp(22),dp(12));root.setBackgroundColor(BG);LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);TextView back=text("‹",34,GREEN);back.setGravity(Gravity.CENTER);head.addView(back,new LinearLayout.LayoutParams(dp(46),dp(48)));back.setOnClickListener(v->finish());LinearLayout title=new LinearLayout(this);title.setOrientation(1);TextView h=text("Alarm Center",23,WHITE);h.setTypeface(null,1);title.addView(h);title.addView(text("SHEFO  /  LOCAL SCHEDULE",10,MUTED));head.addView(title,new LinearLayout.LayoutParams(0,-2,1));TextView add=text("+  ADD ALARM",12,GREEN);add.setGravity(Gravity.CENTER);add.setTypeface(null,1);add.setPadding(dp(14),0,dp(14),0);add.setBackground(surface(PANEL,GREEN,14));head.addView(add,new LinearLayout.LayoutParams(-2,dp(42)));add.setOnClickListener(v->chooseTime());root.addView(head);
+ TextView ol=text("ALARM AUDIO OUTPUT",10,MUTED);ol.setTypeface(null,1);LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(-1,dp(28));op.topMargin=dp(8);root.addView(ol,op);outputChoices=new LinearLayout(this);root.addView(outputChoices,new LinearLayout.LayoutParams(-1,dp(42)));buildOutputs();volumeArea=new LinearLayout(this);volumeArea.setOrientation(1);volumeArea.setPadding(dp(12),dp(7),dp(12),dp(5));volumeArea.setBackground(surface(PANEL,Color.rgb(43,57,46),13));LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,-2);vp.topMargin=dp(7);root.addView(volumeArea,vp);TextView note=text("Server alarms use ALSA. Tablet and Bluetooth use Android system volume.",10,MUTED);note.setPadding(0,dp(8),0,dp(8));root.addView(note);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);alarmList=new LinearLayout(this);alarmList.setOrientation(1);scroll.addView(alarmList);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));render();setContentView(root);renderVolume();}
+ private void buildOutputs(){outputChoices.removeAllViews();String[] keys={"server","bluetooth","tablet"},labels={"SERVER","BLUETOOTH","TABLET"};for(int i=0;i<3;i++){final String k=keys[i];TextView b=text(labels[i],10,k.equals(output)?BG:WHITE);b.setGravity(Gravity.CENTER);b.setTypeface(null,1);b.setBackground(surface(k.equals(output)?GREEN:PANEL,k.equals(output)?GREEN:Color.rgb(43,57,46),10));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(40),1);if(i>0)p.leftMargin=dp(6);outputChoices.addView(b,p);b.setOnClickListener(v->setOutput(k));}}
+ private void renderVolume(){volumeArea.removeAllViews();if(!"server".equals(output)){volumeArea.addView(text("Use Android's system volume buttons for this output.",11,MUTED));return;}LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);TextView l=text("SERVER ALSA VOLUME",10,WHITE);l.setTypeface(null,1);row.addView(l,new LinearLayout.LayoutParams(0,-2,1));volumeValue=text("—%",11,GREEN);row.addView(volumeValue);volumeArea.addView(row);alsaVolume=new SeekBar(this);alsaVolume.setMax(100);volumeArea.addView(alsaVolume);alsaVolume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int p,boolean u){if(u)volumeValue.setText(p+"%");}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){postVolume(s.getProgress());}});}
+ private void setOutput(String k){output=k;getSharedPreferences("shefo_audio_routing",0).edit().putString("output",k).apply();buildOutputs();renderVolume();new Thread(()->{try{JSONObject j=new JSONObject();j.put("output",k);request("POST","/api/audio/output",j.toString());}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Output update failed: "+e.getMessage(),1).show());}}).start();syncSettings();}
+ private void syncSettings(){new Thread(()->{try{JSONObject s=new JSONObject(request("GET","/api/audio/settings",null));String o=s.optString("output",output);int v=s.optInt("volume",0);runOnUiThread(()->{output=o;getSharedPreferences("shefo_audio_routing",0).edit().putString("output",o).apply();buildOutputs();renderVolume();if(alsaVolume!=null){alsaVolume.setProgress(v);volumeValue.setText(v+"%");}});}catch(Exception ignored){}}).start();}
+ private void postVolume(int v){new Thread(()->{try{JSONObject j=new JSONObject();j.put("volume",v);JSONObject r=new JSONObject(request("POST","/api/audio/volume",j.toString()));int actual=r.optInt("volume",v);runOnUiThread(()->{if(volumeValue!=null)volumeValue.setText(actual+"%");});}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"ALSA volume failed: "+e.getMessage(),1).show());}}).start();}
+ private String request(String method,String path,String body)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(server+path).openConnection();c.setConnectTimeout(5000);c.setReadTimeout(7000);c.setRequestMethod(method);c.setRequestProperty("X-API-Token",token);if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.getOutputStream().write(body.getBytes("UTF-8"));}int code=c.getResponseCode();InputStream in=code>=400?c.getErrorStream():c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[2048];int n;while(in!=null&&(n=in.read(buf))>0)out.write(buf,0,n);if(in!=null)in.close();c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code+": "+out.toString("UTF-8"));return out.toString("UTF-8");}
+ private void chooseTime(){Calendar n=Calendar.getInstance();TimePickerDialog p=new TimePickerDialog(this,(v,h,m)->{Calendar w=Calendar.getInstance();w.set(Calendar.HOUR_OF_DAY,h);w.set(Calendar.MINUTE,m);w.set(Calendar.SECOND,0);w.set(Calendar.MILLISECOND,0);if(w.getTimeInMillis()<=System.currentTimeMillis())w.add(Calendar.DAY_OF_YEAR,1);try{JSONObject item=new JSONObject();long id=System.currentTimeMillis();item.put("id",id);item.put("time",w.getTimeInMillis());item.put("label","Shefo Home alarm");alarms.put(item);save();AlarmReceiver.schedule(this,item);render();Toast.makeText(this,"Alarm scheduled",0).show();}catch(Exception e){Toast.makeText(this,"Could not save alarm",1).show();}},n.get(Calendar.HOUR_OF_DAY),n.get(Calendar.MINUTE),false);p.setTitle("Set alarm time · AM / PM");p.show();}
+ private void render(){alarmList.removeAllViews();if(alarms.length()==0){TextView e=text("No alarms scheduled.\n\nAdd an alarm to get started.",15,MUTED);e.setGravity(Gravity.CENTER);alarmList.addView(e,new LinearLayout.LayoutParams(-1,dp(180)));return;}for(int i=0;i<alarms.length();i++){JSONObject o=alarms.optJSONObject(i);if(o==null)continue;long id=o.optLong("id"),time=o.optLong("time");LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(15),dp(10),dp(12),dp(10));row.setBackground(surface(PANEL,Color.rgb(43,57,46),17));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(76));rp.topMargin=dp(7);alarmList.addView(row,rp);LinearLayout details=new LinearLayout(this);details.setOrientation(1);TextView clock=text(new SimpleDateFormat("h:mm a",Locale.US).format(new Date(time)),25,WHITE);clock.setTypeface(null,1);details.addView(clock);details.addView(text(new SimpleDateFormat("EEEE, d MMMM",Locale.getDefault()).format(new Date(time)),10,MUTED));row.addView(details,new LinearLayout.LayoutParams(0,-2,1));TextView remove=text("REMOVE",10,GREEN);remove.setGravity(Gravity.CENTER);remove.setTypeface(null,1);row.addView(remove,new LinearLayout.LayoutParams(dp(76),dp(42)));remove.setOnClickListener(v->removeAlarm(id));}}
+ private void removeAlarm(long id){JSONArray next=new JSONArray();for(int i=0;i<alarms.length();i++){JSONObject o=alarms.optJSONObject(i);if(o!=null&&o.optLong("id")!=id)next.put(o);else if(o!=null)AlarmReceiver.cancel(this,id);}alarms=next;save();render();}
 }
