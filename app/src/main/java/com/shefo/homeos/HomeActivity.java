@@ -389,9 +389,12 @@ public class HomeActivity extends Activity {
         Button appearanceButton = new Button(this);
         appearanceButton.setText("Customize Home appearance");
         panel.addView(appearanceButton);
-        appearanceButton.setOnClickListener(v -> startActivityForResult(
-                new Intent(HomeActivity.this, UiSettingsActivity.class), 77));
-        new AlertDialog.Builder(this)
+        final AlertDialog[] settingsDialog = new AlertDialog[1];
+        appearanceButton.setOnClickListener(v -> {
+            if (settingsDialog[0] != null) settingsDialog[0].dismiss();
+            startActivityForResult(new Intent(HomeActivity.this, UiSettingsActivity.class), 77);
+        });
+        settingsDialog[0] = new AlertDialog.Builder(this)
             .setTitle("Shefo Home settings")
             .setMessage("Core connection details are stored locally on this tablet.")
             .setView(panel)
@@ -407,7 +410,8 @@ public class HomeActivity extends Activity {
                 lastInteraction = System.currentTimeMillis();
                 setAmbient(false);
                 refreshCore();
-            }).show();
+            }).create();
+        settingsDialog[0].show();
     }
 
 
