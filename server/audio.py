@@ -236,7 +236,7 @@ def register_audio_routes(app, admin_auth, base):
     @router.post("/api/audio/pause", dependencies=[Depends(admin_auth)])
     def pause_audio():
         result = mpv_command(["set_property", "pause", True])
-        if result.get("error") not in (None, "success"):
+        if result.get("error") != "success":
             raise HTTPException(409, "Server player is not running")
         return {"ok": True}
 
