@@ -28,13 +28,13 @@ public class DevicesActivity extends Activity {
         token=getSharedPreferences("HomeActivity",MODE_PRIVATE).getString("api_token","");
         build();load();}
     private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
-    private GradientDrawable bg(int c){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(15));d.setStroke(dp(1),Color.rgb(43,57,46));return d;}
+    private GradientDrawable bg(int c){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(ShefoTheme.cornerRadius(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0),15)));d.setStroke(dp(1),ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)));return d;}
     private TextView text(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER_VERTICAL);t.setIncludeFontPadding(false);return t;}
     private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
     private LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private void build(){
         LinearLayout root=col();root.setPadding(dp(22),dp(14),dp(22),dp(12));java.io.File wallpaper=new java.io.File(getFilesDir(),"shefo-wallpaper.jpg");
-        if(wallpaper.isFile()){android.graphics.Bitmap bm=android.graphics.BitmapFactory.decodeFile(wallpaper.getAbsolutePath());if(bm!=null){android.graphics.drawable.BitmapDrawable d=new android.graphics.drawable.BitmapDrawable(getResources(),bm);d.setAlpha(118);root.setBackground(d);}else root.setBackgroundColor(BG);}else root.setBackgroundColor(BG);
+        if(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getBoolean("use_custom_wallpaper",false)&&wallpaper.isFile()){android.graphics.Bitmap bm=android.graphics.BitmapFactory.decodeFile(wallpaper.getAbsolutePath());if(bm!=null){android.graphics.drawable.BitmapDrawable d=new android.graphics.drawable.BitmapDrawable(getResources(),bm);d.setAlpha(118);root.setBackground(d);}else ShefoTheme.applyBackground(this,root);}else ShefoTheme.applyBackground(this,root);
         LinearLayout header=row();TextView back=text("‹",35,GREEN);back.setGravity(Gravity.CENTER);header.addView(back,new LinearLayout.LayoutParams(dp(42),dp(46)));back.setOnClickListener(v->finish());
         LinearLayout title=col();TextView h=text("Devices",25,WHITE);h.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.addView(h);TextView sub=text("SHEFO  /  HOME CONTROL",10,MUTED);title.addView(sub);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         TextView refresh=text("↻",25,GREEN);refresh.setGravity(Gravity.CENTER);header.addView(refresh,new LinearLayout.LayoutParams(dp(44),dp(44)));refresh.setOnClickListener(v->load());root.addView(header);

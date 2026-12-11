@@ -169,6 +169,7 @@ public class HomeActivity extends Activity {
     private long lastWeatherRefresh = 0;
     private volatile long serverClockOffsetMs = 0;
     private LinearLayout deviceGrid;
+    private TextView appleClimateCount,appleLightsCount,appleSecurityCount,appleSpeakersCount;
     private String serverUrl, apiToken;
     private long lastInteraction;
     private boolean ambient = false;
@@ -223,7 +224,7 @@ public class HomeActivity extends Activity {
     private GradientDrawable surface(int color, int strokeColor, int radius) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
-        d.setCornerRadius(dp(radius));
+        d.setCornerRadius(dp(ShefoTheme.cornerRadius(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0),radius)));
         if (strokeColor != Color.TRANSPARENT) d.setStroke(dp(1), strokeColor);
         return d;
     }
@@ -257,6 +258,8 @@ public class HomeActivity extends Activity {
     }
 
     private void buildUi() {
+        int selectedTheme=getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0);
+        if(ShefoTheme.isApple(selectedTheme)){buildAppleHomeUi();return;}
         LinearLayout root = vertical();
         applyHomeBackground(root);
         LinearLayout content = vertical();
@@ -282,9 +285,9 @@ public class HomeActivity extends Activity {
         timeBlock.addView(clockText);
         timeBlock.addView(dateText);
         header.addView(timeBlock);
-        ImageView moon=new ImageView(this);moon.setImageResource(android.R.drawable.ic_menu_recent_history);moon.setColorFilter(GREEN);moon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);moon.setBackground(surface(PANEL,Color.rgb(43,57,46),18));
+        ImageView moon=new ImageView(this);moon.setImageResource(android.R.drawable.ic_menu_recent_history);moon.setColorFilter(GREEN);moon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);moon.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),18));
         LinearLayout.LayoutParams moonParams=new LinearLayout.LayoutParams(dp(48),dp(48));moonParams.leftMargin=dp(12);header.addView(moon,moonParams);moon.setOnClickListener(v->enterAod());
-        ImageView settings=new ImageView(this);settings.setImageResource(android.R.drawable.ic_menu_preferences);settings.setColorFilter(GREEN);settings.setScaleType(ImageView.ScaleType.CENTER_INSIDE);settings.setBackground(surface(PANEL,Color.rgb(43,57,46),18));
+        ImageView settings=new ImageView(this);settings.setImageResource(android.R.drawable.ic_menu_preferences);settings.setColorFilter(GREEN);settings.setScaleType(ImageView.ScaleType.CENTER_INSIDE);settings.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),18));
         LinearLayout.LayoutParams settingsParams=new LinearLayout.LayoutParams(dp(48),dp(48));settingsParams.leftMargin=dp(8);header.addView(settings,settingsParams);settings.setOnClickListener(v->showSettingsDialog());content.addView(header);
 
         View line = new View(this);
@@ -354,10 +357,101 @@ public class HomeActivity extends Activity {
         updateClock();
     }
 
+    // Apple Home-inspired landscape dashboard. This is a layout variant, not only a palette.
+    private void buildAppleHomeUi() {
+        LinearLayout root=horizontal();
+        applyHomeBackground(root);
+        LinearLayout sidebar=vertical();
+        sidebar.setPadding(dp(12),dp(18),dp(10),dp(12));
+        sidebar.setBackground(surface(Color.argb(218,Color.red(PANEL),Color.green(PANEL),Color.blue(PANEL)),ShefoTheme.surfaceStroke( getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),22));
+        LinearLayout.LayoutParams sideParams=new LinearLayout.LayoutParams(dp(154),-1);
+        sideParams.setMargins(dp(10),dp(10),dp(8),dp(10));
+        root.addView(sidebar,sideParams);
+        TextView logo=text("⌂  SHEFO",19,WHITE);logo.setTypeface(Typeface.DEFAULT,Typeface.BOLD);sidebar.addView(logo);
+        TextView homeLabel=eyebrow("MY HOME");homeLabel.setPadding(dp(5),dp(18),0,dp(8));sidebar.addView(homeLabel);
+        addAppleNav(sidebar,"⌂","Home",null,true);
+        addAppleNav(sidebar,"▦","Devices",DevicesActivity.class,false);
+        addAppleNav(sidebar,"♫","Music",AudioActivity.class,false);
+        addAppleNav(sidebar,"◷","Alarms",AlarmActivity.class,false);
+        View spacer=new View(this);sidebar.addView(spacer,new LinearLayout.LayoutParams(1,0,1));
+        addAppleNav(sidebar,"⚙","Appearance",UiSettingsActivity.class,false);
+        TextView local=text("LOCAL NETWORK\nSHEFO CORE V2",9,MUTED);local.setPadding(dp(5),dp(12),0,0);sidebar.addView(local);
+
+        LinearLayout main=vertical();
+        LinearLayout.LayoutParams mainParams=new LinearLayout.LayoutParams(0,-1,1);
+        mainParams.setMargins(0,dp(10),dp(12),dp(10));root.addView(main,mainParams);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout content=vertical();content.setPadding(dp(14),dp(8),dp(14),dp(12));scroll.addView(content);
+        LinearLayout header=horizontal();
+        LinearLayout heading=vertical();
+        TextView title=text("My Home",29,WHITE);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);heading.addView(title);
+        TextView subtitle=text("Your home, at a glance.",11,MUTED);subtitle.setPadding(0,dp(4),0,0);heading.addView(subtitle);
+        header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout clock=vertical();clock.setGravity(Gravity.RIGHT);
+        clockText=text("--:--",32,WHITE);dateText=text("--",10,MUTED);dateText.setGravity(Gravity.RIGHT);
+        clock.addView(clockText);clock.addView(dateText);header.addView(clock);
+        ImageView settings=new ImageView(this);settings.setImageResource(android.R.drawable.ic_menu_preferences);settings.setColorFilter(GREEN);settings.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),22));
+        LinearLayout.LayoutParams setP=new LinearLayout.LayoutParams(dp(42),dp(42));setP.leftMargin=dp(12);header.addView(settings,setP);settings.setOnClickListener(v->showSettingsDialog());
+        content.addView(header);
+        LinearLayout categories=horizontal();LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(76));cp.topMargin=dp(16);cp.bottomMargin=dp(13);
+        categories.addView(statusCard("CORE SERVER","CHECKING…",true),new LinearLayout.LayoutParams(0,-1,1));
+        View gap=new View(this);categories.addView(gap,new LinearLayout.LayoutParams(dp(8),1));
+        categories.addView(statusCard("ESP8266","WAITING…",false),new LinearLayout.LayoutParams(0,-1,1));
+        LinearLayout count=vertical();count.setPadding(dp(13),dp(10),dp(13),dp(8));count.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),18));
+        count.addView(eyebrow("CONNECTED"));deviceCountText=text("— devices",17,WHITE);deviceCountText.setTypeface(Typeface.DEFAULT,Typeface.BOLD);count.addView(deviceCountText);
+        categories.addView(gapCopy(),new LinearLayout.LayoutParams(dp(8),1));categories.addView(count,new LinearLayout.LayoutParams(0,-1,1));content.addView(categories,cp);
+        TextView categoriesTitle=eyebrow("CATEGORIES");categoriesTitle.setPadding(0,dp(2),0,dp(7));content.addView(categoriesTitle);
+        LinearLayout categoryRow=horizontal();
+        categoryRow.addView(appleCategory("Climate","❄",0),new LinearLayout.LayoutParams(0,dp(72),1));
+        categoryRow.addView(appleCategory("Lights","☼",1),new LinearLayout.LayoutParams(0,dp(72),1));
+        categoryRow.addView(appleCategory("Security","⌑",2),new LinearLayout.LayoutParams(0,dp(72),1));
+        categoryRow.addView(appleCategory("Speakers","♫",3),new LinearLayout.LayoutParams(0,dp(72),1));
+        content.addView(categoryRow);
+        addHomeWidgets(content);
+        LinearLayout section=horizontal();TextView fav=text("Favorites",20,WHITE);fav.setTypeface(Typeface.DEFAULT,Typeface.BOLD);section.addView(fav,new LinearLayout.LayoutParams(0,-2,1));
+        TextView live=text("LIVE",9,GREEN);live.setTypeface(Typeface.DEFAULT,Typeface.BOLD);live.setPadding(dp(10),dp(6),dp(10),dp(6));live.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),20));section.addView(live);
+        LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(-1,-2);slp.topMargin=dp(12);slp.bottomMargin=dp(9);content.addView(section,slp);
+        deviceGrid=vertical();deviceGrid.setPadding(0,0,0,dp(4));deviceListText=text("Connecting to your home…",13,MUTED);deviceListText.setPadding(dp(15),dp(18),dp(15),dp(18));deviceListText.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),18));deviceGrid.addView(deviceListText);content.addView(deviceGrid);
+        infoText=text("LOCAL NETWORK  •  AUTO REFRESH 30 SEC",9,MUTED);infoText.setGravity(Gravity.CENTER);infoText.setPadding(0,dp(12),0,0);content.addView(infoText);
+        main.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        setContentView(root);updateClock();
+    }
+
+    private View appleCategory(String label,String glyph,int type){
+        LinearLayout tile=vertical();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(4),dp(6),dp(4),dp(5));
+        tile.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),16));
+        TextView icon=text(glyph,18,GREEN);icon.setGravity(Gravity.CENTER);tile.addView(icon);
+        TextView title=text(label,9,WHITE);title.setGravity(Gravity.CENTER);tile.addView(title);
+        TextView count=text("—",9,MUTED);count.setGravity(Gravity.CENTER);
+        if(type==0)appleClimateCount=count;else if(type==1)appleLightsCount=count;else if(type==2)appleSecurityCount=count;else appleSpeakersCount=count;
+        tile.addView(count);tile.setOnClickListener(v->startActivity(new Intent(this,DevicesActivity.class)));return tile;
+    }
+    private void updateAppleCategories(JSONArray devices){
+        if(appleClimateCount==null)return;
+        int[] counts=new int[4];
+        for(int i=0;i<devices.length();i++){JSONObject d=devices.optJSONObject(i);if(d==null)continue;
+            String k=(d.optString("icon","")+" "+d.optString("name","")).toLowerCase(Locale.US);
+            if(k.contains("ac")||k.contains("air")||k.contains("climate")||k.contains("fan")||k.contains("temp"))counts[0]++;
+            else if(k.contains("light")||k.contains("bulb")||k.contains("lamp"))counts[1]++;
+            else if(k.contains("door")||k.contains("lock")||k.contains("camera")||k.contains("security")||k.contains("motion")||k.contains("pir"))counts[2]++;
+            else if(k.contains("speaker")||k.contains("audio")||k.contains("tv")||k.contains("music"))counts[3]++;
+        }
+        appleClimateCount.setText(counts[0]+" items");appleLightsCount.setText(counts[1]+" items");appleSecurityCount.setText(counts[2]+" items");appleSpeakersCount.setText(counts[3]+" items");
+    }
+    private View gapCopy(){View v=new View(this);return v;}
+    private void addAppleNav(LinearLayout parent,String glyph,String label,Class<?> target,boolean selected){
+        LinearLayout item=horizontal();item.setPadding(dp(9),dp(9),dp(6),dp(9));
+        item.setBackground(surface(selected?Color.argb(45,Color.red(GREEN),Color.green(GREEN),Color.blue(GREEN)):Color.TRANSPARENT,selected?ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)):Color.TRANSPARENT,13));
+        TextView icon=text(glyph,17,selected?GREEN:MUTED);item.addView(icon,new LinearLayout.LayoutParams(dp(25),-2));
+        TextView name=text(label,12,selected?WHITE:MUTED);name.setTypeface(Typeface.DEFAULT,selected?Typeface.BOLD:Typeface.NORMAL);item.addView(name);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(42));lp.topMargin=dp(3);parent.addView(item,lp);
+        if(target!=null)item.setOnClickListener(v->{if(target==UiSettingsActivity.class)startActivityForResult(new Intent(this,target),77);else startActivity(new Intent(this,target));});
+    }
+
     private View statusCard(String title, String initial, boolean server) {
         LinearLayout card = vertical();
         card.setPadding(dp(15), dp(12), dp(15), dp(11));
-        card.setBackground(surface(PANEL, Color.rgb(37, 49, 40), 15));
+        card.setBackground(surface(PANEL, ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)), 15));
         card.addView(eyebrow(title));
         TextView value = text(initial, 17, WHITE);
         value.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -696,7 +790,7 @@ public class HomeActivity extends Activity {
     private View deviceCard(JSONObject device) {
         LinearLayout tile = vertical();
         tile.setPadding(dp(14), dp(12), dp(14), dp(11));
-        tile.setBackground(surface(PANEL_ALT, Color.rgb(42, 57, 44), 16));
+        tile.setBackground(surface(PANEL_ALT, ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)), ShefoTheme.radius(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0))));
 
         LinearLayout top = horizontal();
         TextView icon = text(deviceGlyph(device.optString("icon", "")), 22, GREEN);
@@ -892,14 +986,14 @@ public class HomeActivity extends Activity {
 
     private void addHomeWidgets(LinearLayout root){
  LinearLayout widgets=horizontal();widgets.setGravity(Gravity.TOP);
- LinearLayout music=vertical();music.setPadding(dp(14),dp(11),dp(14),dp(9));music.setBackground(surface(PANEL,Color.rgb(43,57,46),22));widgets.addView(music,new LinearLayout.LayoutParams(0,dp(180),1.42f));
+ LinearLayout music=vertical();music.setPadding(dp(14),dp(11),dp(14),dp(9));music.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),22));widgets.addView(music,new LinearLayout.LayoutParams(0,dp(180),1.42f));
  LinearLayout heading=horizontal();heading.addView(eyebrow("NOW PLAYING"),new LinearLayout.LayoutParams(0,-2,1));TextView open=text("OPEN MUSIC  ↗",9,GREEN);open.setGravity(Gravity.RIGHT);heading.addView(open);music.addView(heading);
- LinearLayout main=horizontal();main.setGravity(Gravity.CENTER_VERTICAL);main.setPadding(0,dp(7),0,dp(5));homeAlbumArt=new ImageView(this);homeAlbumArt.setScaleType(ImageView.ScaleType.CENTER_CROP);homeAlbumArt.setImageResource(android.R.drawable.ic_media_play);homeAlbumArt.setBackground(surface(PANEL_ALT,Color.rgb(43,57,46),15));main.addView(homeAlbumArt,new LinearLayout.LayoutParams(dp(66),dp(66)));
+ LinearLayout main=horizontal();main.setGravity(Gravity.CENTER_VERTICAL);main.setPadding(0,dp(7),0,dp(5));homeAlbumArt=new ImageView(this);homeAlbumArt.setScaleType(ImageView.ScaleType.CENTER_CROP);homeAlbumArt.setImageResource(android.R.drawable.ic_media_play);homeAlbumArt.setBackground(surface(PANEL_ALT,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),15));main.addView(homeAlbumArt,new LinearLayout.LayoutParams(dp(66),dp(66)));
  LinearLayout info=vertical();info.setGravity(Gravity.CENTER_VERTICAL);info.setPadding(dp(10),0,dp(4),0);homeTrackName=text("Nothing playing",14,WHITE);homeTrackName.setTypeface(Typeface.DEFAULT,Typeface.BOLD);homeTrackName.setSingleLine(true);homeTrackName.setEllipsize(android.text.TextUtils.TruncateAt.END);homeTrackArtist=text("Your music will appear here",10,MUTED);homeTrackArtist.setSingleLine(true);homeTrackArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);info.addView(homeTrackName);info.addView(homeTrackArtist);main.addView(info,new LinearLayout.LayoutParams(0,dp(66),1));music.addView(main,new LinearLayout.LayoutParams(-1,0,1));
- LinearLayout controls=horizontal();controls.setGravity(Gravity.CENTER);TextView previous=text("◀|",18,WHITE),next=text("|▶",18,WHITE);previous.setGravity(Gravity.CENTER);next.setGravity(Gravity.CENTER);previous.setBackground(surface(PANEL_ALT,Color.rgb(43,57,46),13));next.setBackground(surface(PANEL_ALT,Color.rgb(43,57,46),13));homePlayButton=text("▶",18,GREEN);homePlayButton.setGravity(Gravity.CENTER);homePlayButton.setBackground(surface(Color.rgb(35,51,34),Color.rgb(64,88,49),14));controls.addView(previous,new LinearLayout.LayoutParams(dp(46),dp(34)));LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(dp(48),dp(34));pp.leftMargin=dp(12);pp.rightMargin=dp(12);controls.addView(homePlayButton,pp);controls.addView(next,new LinearLayout.LayoutParams(dp(46),dp(34)));previous.setOnClickListener(v->changeHomeTrack(-1));next.setOnClickListener(v->changeHomeTrack(1));homePlayButton.setOnClickListener(v->toggleHomePlayback());open.setOnClickListener(v->startActivity(new Intent(HomeActivity.this,AudioActivity.class)));main.setOnClickListener(v->startActivity(new Intent(HomeActivity.this,AudioActivity.class)));music.addView(controls);
+ LinearLayout controls=horizontal();controls.setGravity(Gravity.CENTER);TextView previous=text("◀|",18,WHITE),next=text("|▶",18,WHITE);previous.setGravity(Gravity.CENTER);next.setGravity(Gravity.CENTER);previous.setBackground(surface(PANEL_ALT,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),13));next.setBackground(surface(PANEL_ALT,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),13));homePlayButton=text("▶",18,GREEN);homePlayButton.setGravity(Gravity.CENTER);homePlayButton.setBackground(surface(PANEL_ALT,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),14));controls.addView(previous,new LinearLayout.LayoutParams(dp(46),dp(34)));LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(dp(48),dp(34));pp.leftMargin=dp(12);pp.rightMargin=dp(12);controls.addView(homePlayButton,pp);controls.addView(next,new LinearLayout.LayoutParams(dp(46),dp(34)));previous.setOnClickListener(v->changeHomeTrack(-1));next.setOnClickListener(v->changeHomeTrack(1));homePlayButton.setOnClickListener(v->toggleHomePlayback());open.setOnClickListener(v->startActivity(new Intent(HomeActivity.this,AudioActivity.class)));main.setOnClickListener(v->startActivity(new Intent(HomeActivity.this,AudioActivity.class)));music.addView(controls);
  homeTrackProgress=new SeekBar(this);homeTrackProgress.setMax(1000);homeTrackProgress.setPadding(dp(2),0,dp(2),0);homeTrackProgress.setMinimumHeight(dp(28));homeTrackProgress.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int x,boolean u){}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){int target=(int)(homeTrackDuration()*b.getProgress()/1000f);homeSeekPendingUntil=System.currentTimeMillis()+3500L;getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).edit().putString("position",String.valueOf(target)).apply();Intent i=new Intent(HomeActivity.this,AudioService.class);i.setAction(AudioService.ACTION_SEEK);i.putExtra("position",target);startService(i);}});music.addView(homeTrackProgress,new LinearLayout.LayoutParams(-1,dp(30)));
- LinearLayout weather=vertical();weather.setPadding(dp(15),dp(12),dp(15),dp(12));weather.setBackground(surface(PANEL,Color.rgb(43,57,46),22));LinearLayout.LayoutParams wlp=new LinearLayout.LayoutParams(0,dp(180),1f);wlp.leftMargin=dp(10);widgets.addView(weather,wlp);LinearLayout wh=horizontal();wh.addView(eyebrow("LOCAL WEATHER"),new LinearLayout.LayoutParams(0,-2,1));ImageView weatherIcon=new ImageView(this);weatherIcon.setImageResource(android.R.drawable.ic_menu_compass);weatherIcon.setColorFilter(GREEN);wh.addView(weatherIcon,new LinearLayout.LayoutParams(dp(18),dp(18)));weather.addView(wh);weatherCityText=text("GIZA",10,MUTED);weatherCityText.setSingleLine(true);weatherCityText.setPadding(0,dp(6),0,0);weather.addView(weatherCityText);weatherTempText=text("—°",40,WHITE);weather.addView(weatherTempText);weatherConditionText=text("Set location in settings",10,MUTED);weatherConditionText.setSingleLine(true);weatherConditionText.setEllipsize(android.text.TextUtils.TruncateAt.END);weather.addView(weatherConditionText);weather.setOnClickListener(v->startActivityForResult(new Intent(HomeActivity.this,UiSettingsActivity.class),77));root.addView(widgets);
- LinearLayout volume=horizontal();volume.setPadding(dp(13),dp(5),dp(13),dp(5));volume.setBackground(surface(PANEL,Color.rgb(43,57,46),18));LinearLayout.LayoutParams vlp=new LinearLayout.LayoutParams(-1,dp(56));vlp.topMargin=dp(9);ImageView volumeIcon=new ImageView(this);volumeIcon.setImageResource(android.R.drawable.ic_lock_silent_mode_off);volumeIcon.setColorFilter(GREEN);volume.addView(volumeIcon,new LinearLayout.LayoutParams(dp(22),dp(22)));homeVolumeLabel=eyebrow("SERVER ALSA");volume.addView(homeVolumeLabel,new LinearLayout.LayoutParams(dp(105),-2));homeVolumeSlider=new SeekBar(this);homeVolumeSlider.setMax(100);volume.addView(homeVolumeSlider,new LinearLayout.LayoutParams(0,dp(42),1));homeVolumeText=text("—%",12,GREEN);homeVolumeText.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);volume.addView(homeVolumeText,new LinearLayout.LayoutParams(dp(48),-1));homeVolumeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int x,boolean u){if(u)homeVolumeText.setText(x+"%");}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){setMasterVolume(b.getProgress());}});root.addView(volume);
+ LinearLayout weather=vertical();weather.setPadding(dp(15),dp(12),dp(15),dp(12));weather.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),22));LinearLayout.LayoutParams wlp=new LinearLayout.LayoutParams(0,dp(180),1f);wlp.leftMargin=dp(10);widgets.addView(weather,wlp);LinearLayout wh=horizontal();wh.addView(eyebrow("LOCAL WEATHER"),new LinearLayout.LayoutParams(0,-2,1));ImageView weatherIcon=new ImageView(this);weatherIcon.setImageResource(android.R.drawable.ic_menu_compass);weatherIcon.setColorFilter(GREEN);wh.addView(weatherIcon,new LinearLayout.LayoutParams(dp(18),dp(18)));weather.addView(wh);weatherCityText=text("GIZA",10,MUTED);weatherCityText.setSingleLine(true);weatherCityText.setPadding(0,dp(6),0,0);weather.addView(weatherCityText);weatherTempText=text("—°",40,WHITE);weather.addView(weatherTempText);weatherConditionText=text("Set location in settings",10,MUTED);weatherConditionText.setSingleLine(true);weatherConditionText.setEllipsize(android.text.TextUtils.TruncateAt.END);weather.addView(weatherConditionText);weather.setOnClickListener(v->startActivityForResult(new Intent(HomeActivity.this,UiSettingsActivity.class),77));root.addView(widgets);
+ LinearLayout volume=horizontal();volume.setPadding(dp(13),dp(5),dp(13),dp(5));volume.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),18));LinearLayout.LayoutParams vlp=new LinearLayout.LayoutParams(-1,dp(56));vlp.topMargin=dp(9);ImageView volumeIcon=new ImageView(this);volumeIcon.setImageResource(android.R.drawable.ic_lock_silent_mode_off);volumeIcon.setColorFilter(GREEN);volume.addView(volumeIcon,new LinearLayout.LayoutParams(dp(22),dp(22)));homeVolumeLabel=eyebrow("SERVER ALSA");volume.addView(homeVolumeLabel,new LinearLayout.LayoutParams(dp(105),-2));homeVolumeSlider=new SeekBar(this);homeVolumeSlider.setMax(100);volume.addView(homeVolumeSlider,new LinearLayout.LayoutParams(0,dp(42),1));homeVolumeText=text("—%",12,GREEN);homeVolumeText.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);volume.addView(homeVolumeText,new LinearLayout.LayoutParams(dp(48),-1));homeVolumeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int x,boolean u){if(u)homeVolumeText.setText(x+"%");}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){setMasterVolume(b.getProgress());}});root.addView(volume);
 }
 
     private long homeTrackDuration() {
@@ -945,8 +1039,8 @@ public class HomeActivity extends Activity {
  }
 
     private void loadHomeArtwork(String path) {
- new Thread(() -> {HttpURLConnection c=null;try{String encoded=java.net.URLEncoder.encode(path,"UTF-8");c=(HttpURLConnection)new URL(serverUrl+"/api/audio/art?path="+encoded).openConnection();c.setConnectTimeout(7000);c.setReadTimeout(10000);c.setRequestProperty("X-API-Token",apiToken);int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("Artwork HTTP "+code);BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=2;final android.graphics.Bitmap bitmap=BitmapFactory.decodeStream(c.getInputStream(),null,options);runOnUiThread(()->{if(bitmap!=null&&path.equals(getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("path","")))homeAlbumArt.setImageBitmap(bitmap);});}catch(Exception ignored){runOnUiThread(()->{if(path.equals(getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("path","")))homeAlbumArt.setImageResource(android.R.drawable.ic_media_play);});}finally{if(c!=null)c.disconnect();}},"shefo-home-art").start();
-}
+        MusicArtwork.load(this,serverUrl,apiToken,path,homeAlbumArt,android.R.drawable.ic_media_play);
+    }
 
     private void toggleHomePlayback() {
         android.content.SharedPreferences p = getSharedPreferences(AudioService.PREFS, MODE_PRIVATE);
@@ -975,7 +1069,7 @@ public class HomeActivity extends Activity {
 
     private void applyHomeBackground(LinearLayout root) {
         File wallpaper = new File(getFilesDir(), "shefo-wallpaper.jpg");
-        if (wallpaper.isFile()) {
+        if (getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getBoolean("use_custom_wallpaper",false) && wallpaper.isFile()) {
             android.graphics.Bitmap bitmap = BitmapFactory.decodeFile(wallpaper.getAbsolutePath());
             if (bitmap != null) {
                 android.graphics.drawable.BitmapDrawable drawable =
@@ -985,7 +1079,7 @@ public class HomeActivity extends Activity {
                 return;
             }
         }
-        root.setBackgroundColor(BG);
+        ShefoTheme.applyBackground(this,root);
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -1067,7 +1161,7 @@ public class HomeActivity extends Activity {
 
     private void setAmbient(boolean enabled){if(enabled)enterAod();else ambient=false;}
  private void enterAod(){if(ambient||isFinishing())return;ambient=true;try{startActivity(new Intent(this,AodActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP));}catch(Exception e){ambient=false;}}
- private View createBottomNavigation(){LinearLayout bar=horizontal();bar.setGravity(Gravity.CENTER);bar.setPadding(dp(8),dp(5),dp(8),dp(5));bar.setBackground(surface(Color.argb(242,13,18,15),Color.rgb(43,57,46),18));addNavItem(bar,android.R.drawable.ic_menu_view,"HOME",true,()->{});addNavItem(bar,android.R.drawable.ic_menu_agenda,"DEVICES",false,()->startActivity(new Intent(this,DevicesActivity.class)));addNavItem(bar,android.R.drawable.ic_media_play,"AUDIO",false,()->startActivity(new Intent(this,AudioActivity.class)));addNavItem(bar,android.R.drawable.ic_lock_idle_alarm,"ALARMS",false,()->startActivity(new Intent(this,AlarmActivity.class)));addNavItem(bar,android.R.drawable.ic_menu_preferences,"APPEARANCE",false,()->startActivityForResult(new Intent(this,UiSettingsActivity.class),77));return bar;}
+ private View createBottomNavigation(){LinearLayout bar=horizontal();bar.setGravity(Gravity.CENTER);bar.setPadding(dp(8),dp(5),dp(8),dp(5));bar.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),18));addNavItem(bar,android.R.drawable.ic_menu_view,"HOME",true,()->{});addNavItem(bar,android.R.drawable.ic_menu_agenda,"DEVICES",false,()->startActivity(new Intent(this,DevicesActivity.class)));addNavItem(bar,android.R.drawable.ic_media_play,"AUDIO",false,()->startActivity(new Intent(this,AudioActivity.class)));addNavItem(bar,android.R.drawable.ic_lock_idle_alarm,"ALARMS",false,()->startActivity(new Intent(this,AlarmActivity.class)));addNavItem(bar,android.R.drawable.ic_menu_preferences,"APPEARANCE",false,()->startActivityForResult(new Intent(this,UiSettingsActivity.class),77));return bar;}
  private void addNavItem(LinearLayout bar,int resource,String caption,boolean selected,Runnable action){LinearLayout item=vertical();item.setGravity(Gravity.CENTER);ImageView icon=new ImageView(this);icon.setImageResource(resource);icon.setColorFilter(selected?GREEN:MUTED);icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);item.addView(icon,new LinearLayout.LayoutParams(dp(21),dp(21)));TextView name=text(caption,8,selected?GREEN:MUTED);name.setTypeface(Typeface.DEFAULT,Typeface.BOLD);name.setGravity(Gravity.CENTER);name.setPadding(0,dp(3),0,0);item.addView(name);bar.addView(item,new LinearLayout.LayoutParams(0,dp(47),1));item.setOnClickListener(v->action.run());}
 
 
