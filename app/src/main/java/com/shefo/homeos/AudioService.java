@@ -72,7 +72,7 @@ public class AudioService extends Service {
             String url=server+"/api/audio/stream?path="+URLEncoder.encode(path,"UTF-8");
             player.setDataSource(this,Uri.parse(url),Collections.singletonMap("X-API-Token",token));
             player.setOnPreparedListener(mp->{if(savedPosition>0)try{mp.seekTo(savedPosition);}catch(Exception ignored){}mp.start();savedPosition=0;startForeground(NOTIFICATION_ID,notification());publishState();});
-            player.setOnCompletionListener(mp->{save("position",0);save("playing",false);});
+            player.setOnCompletionListener(mp->{save("position",0);save("playing",false);stopForeground(true);stopSelf();});
             player.setOnErrorListener((mp,w,e)->{save("playing",false);return true;});
             player.prepareAsync();save("loading",true);save("path",path);save("name",name);save("artist",artist);save("output",output);save("duration",0);
             handler.removeCallbacks(ticker);handler.post(ticker);
