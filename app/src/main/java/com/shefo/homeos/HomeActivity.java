@@ -349,6 +349,7 @@ public class HomeActivity extends Activity {
         infoText.setPadding(0, dp(12), 0, 0);
         content.addView(infoText);
         ScrollView pageScroll = new ScrollView(this);
+        pageScroll.setBackgroundColor(Color.TRANSPARENT);
         pageScroll.setFillViewport(false);
         pageScroll.setVerticalScrollBarEnabled(false);
         pageScroll.addView(content, new ScrollView.LayoutParams(-1, -2));
@@ -381,7 +382,7 @@ public class HomeActivity extends Activity {
         LinearLayout main=vertical();
         LinearLayout.LayoutParams mainParams=new LinearLayout.LayoutParams(0,-1,1);
         mainParams.setMargins(0,dp(10),dp(12),dp(10));root.addView(main,mainParams);
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(Color.TRANSPARENT);scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);
         LinearLayout content=vertical();content.setPadding(dp(14),dp(8),dp(14),dp(12));scroll.addView(content);
         LinearLayout header=horizontal();
         LinearLayout heading=vertical();
