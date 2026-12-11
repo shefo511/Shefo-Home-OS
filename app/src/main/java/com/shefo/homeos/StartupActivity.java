@@ -32,8 +32,7 @@ public class StartupActivity extends Activity {
         build();
         // Never hold the launcher behind a network scan. The home UI opens first;
         // library warming continues silently and updates the local cache in background.
-        handler.postDelayed(this::openHome,220);
-        if(token.length()>0)new Thread(()->loadLibrary(),"shefo-startup-library").start();
+        handler.postDelayed(this::openHome,120);
     }
     private void build(){
         LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setGravity(Gravity.CENTER);root.setPadding(dp(32),dp(20),dp(32),dp(20));
