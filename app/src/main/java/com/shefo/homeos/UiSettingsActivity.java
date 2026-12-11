@@ -10,7 +10,7 @@ public class UiSettingsActivity extends Activity{
  private TextView text(String s,int z,int c){TextView t=new TextView(this);t.setText(s);t.setTextSize(z);t.setTextColor(c);t.setGravity(Gravity.CENTER_VERTICAL);t.setIncludeFontPadding(false);return t;}
  private LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
  private TextView action(String s){TextView t=text(s,13,WHITE);t.setGravity(Gravity.CENTER);t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setBackground(shape(ShefoTheme.palette(theme)[2],ACCENT,14));t.setClickable(true);t.setFocusable(true);return t;}
- private LinearLayout card(){LinearLayout c=col();c.setPadding(dp(15),dp(12),dp(15),dp(12));c.setBackground(shape(PANEL,Color.argb(90,ACCENT),17));return c;}
+ private LinearLayout card(){LinearLayout c=col();c.setPadding(dp(15),dp(12),dp(15),dp(12));c.setBackground(shape(PANEL,Color.argb(90,Color.red(ACCENT),Color.green(ACCENT),Color.blue(ACCENT)),17));return c;}
  private void build(){
   LinearLayout root=col();root.setPadding(dp(22),dp(12),dp(22),dp(10));root.setBackgroundColor(BG);
   LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);TextView back=text("‹",34,ACCENT);back.setGravity(Gravity.CENTER);head.addView(back,new LinearLayout.LayoutParams(dp(44),dp(44)));back.setOnClickListener(v->finish());LinearLayout ttl=col();TextView h=text("Appearance",23,WHITE);h.setTypeface(Typeface.DEFAULT,Typeface.BOLD);ttl.addView(h);ttl.addView(text("SHEFO / DISPLAY & THEMES",10,MUTED));head.addView(ttl);root.addView(head);
