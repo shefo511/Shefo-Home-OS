@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 
@@ -22,6 +22,10 @@ class VolumeRequest(BaseModel):
 
 class PlayRequest(BaseModel):
     path: str
+
+
+class SeekRequest(BaseModel):
+    position: float = Field(ge=0)
 
 
 def register_audio_routes(app, admin_auth, base):
@@ -59,16 +63,33 @@ def register_audio_routes(app, admin_auth, base):
 
     def current_volume():
         try:
-            result = subprocess.run(
-                ["amixer", "get", "Master"], capture_output=True,
-                text=True, timeout=3, check=True
-            )
+            result = subprocess.run(["amixer", "get", "Master"], capture_output=True,
+                                    text=True, timeout=3, check=True)
             values = re.findall(r"\[(\d{1,3})%\]", result.stdout)
             if values:
                 return int(values[-1])
         except Exception:
             pass
         return 0
+
+    def mpv_command(command, request_id=1):
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                client.settimeout(2)
+                client.connect(ipc_socket)
+                payload = {"command": command, "request_id": request_id}
+                client.sendall((json.dumps(payload) + "\n").encode())
+                data = b""
+                while b"\n" not in data and len(data) < 65536:
+                    chunk = client.recv(4096)
+                    if not chunk:
+                        break
+                    data += chunk
+                if not data:
+                    return {}
+                return json.loads(data.split(b"\n", 1)[0].decode("utf-8"))
+        except (OSError, ValueError):
+            return {}
 
     def stop_player():
         proc = player.get("process")
@@ -84,15 +105,19 @@ def register_audio_routes(app, admin_auth, base):
         except FileNotFoundError:
             pass
 
-    def mpv_command(command):
+    def track_metadata(path):
+        result = {"title": path.stem, "artist": "", "album": "", "duration": 0}
         try:
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-                client.settimeout(2)
-                client.connect(ipc_socket)
-                client.sendall((json.dumps({"command": command}) + "\n").encode())
-            return True
-        except OSError:
-            return False
+            from mutagen import File as MutagenFile
+            media = MutagenFile(str(path), easy=True)
+            if media:
+                result["title"] = (media.get("title") or [path.stem])[0]
+                result["artist"] = (media.get("artist") or [""])[0]
+                result["album"] = (media.get("album") or [""])[0]
+                result["duration"] = int(getattr(media.info, "length", 0) or 0)
+        except Exception:
+            pass
+        return result
 
     @router.get("/api/audio/library", dependencies=[Depends(admin_auth)])
     def audio_library():
@@ -106,13 +131,41 @@ def register_audio_routes(app, admin_auth, base):
             }:
                 try:
                     rel = path.relative_to(music_dir).as_posix()
-                    result.append({"name": path.stem, "path": rel, "size": path.stat().st_size})
+                    item = {"name": path.stem, "path": rel, "size": path.stat().st_size}
+                    item.update(track_metadata(path))
+                    result.append(item)
                 except OSError:
                     continue
                 if len(result) >= 2000:
                     break
-        result.sort(key=lambda item: item["name"].lower())
+        result.sort(key=lambda item: item.get("title", item["name"]).lower())
         return result
+
+    @router.get("/api/audio/art", dependencies=[Depends(admin_auth)])
+    def audio_art(path: str):
+        track = resolve_track(path)
+        try:
+            from mutagen import File as MutagenFile
+            media = MutagenFile(str(track))
+            pictures = getattr(media, "pictures", None) if media else None
+            if pictures:
+                return Response(content=pictures[0].data, media_type=pictures[0].mime or "image/jpeg")
+            tags = getattr(media, "tags", None) if media else None
+            if tags:
+                for key in ("APIC:", "covr"):
+                    value = tags.get(key)
+                    if value:
+                        art = value[0] if isinstance(value, list) else value
+                        data = getattr(art, "data", bytes(art))
+                        mime = getattr(art, "mime", "image/jpeg")
+                        return Response(content=data, media_type=mime)
+        except Exception:
+            pass
+        for candidate in (track.parent / "cover.jpg", track.parent / "cover.png",
+                          track.parent / "folder.jpg", track.parent / "folder.png"):
+            if candidate.is_file():
+                return FileResponse(str(candidate))
+        raise HTTPException(404, "No embedded or folder artwork")
 
     @router.get("/api/audio/stream", dependencies=[Depends(admin_auth)])
     def audio_stream(path: str):
@@ -127,6 +180,18 @@ def register_audio_routes(app, admin_auth, base):
         data["player_available"] = shutil.which("mpv") is not None
         return data
 
+    @router.get("/api/audio/state", dependencies=[Depends(admin_auth)])
+    def audio_state():
+        proc = player.get("process")
+        if not proc or proc.poll() is not None:
+            return {"playing": False, "position": 0, "duration": 0, "path": ""}
+        pos = mpv_command(["get_property", "time-pos"], 10).get("data") or 0
+        duration = mpv_command(["get_property", "duration"], 11).get("data") or 0
+        paused = mpv_command(["get_property", "pause"], 12).get("data")
+        filename = mpv_command(["get_property", "path"], 13).get("data") or ""
+        return {"playing": not bool(paused), "position": int(float(pos) * 1000),
+                "duration": int(float(duration) * 1000), "path": str(filename)}
+
     @router.post("/api/audio/output", dependencies=[Depends(admin_auth)])
     def set_audio_output(data: OutputRequest):
         if data.output not in {"server", "bluetooth", "tablet"}:
@@ -139,10 +204,8 @@ def register_audio_routes(app, admin_auth, base):
     @router.post("/api/audio/volume", dependencies=[Depends(admin_auth)])
     def set_audio_volume(data: VolumeRequest):
         try:
-            subprocess.run(
-                ["amixer", "sset", "Master", str(data.volume) + "%"],
-                capture_output=True, text=True, timeout=4, check=True
-            )
+            subprocess.run(["amixer", "sset", "Master", str(data.volume) + "%"],
+                           capture_output=True, text=True, timeout=4, check=True)
         except FileNotFoundError:
             raise HTTPException(503, "amixer is not installed")
         except subprocess.CalledProcessError as exc:
@@ -163,15 +226,29 @@ def register_audio_routes(app, admin_auth, base):
                  "--audio-device=alsa/default", "--input-ipc-server=" + ipc_socket,
                  str(track)],
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL, start_new_session=True
-            )
+                stderr=subprocess.DEVNULL, start_new_session=True)
         except OSError as exc:
             raise HTTPException(500, "Could not start audio player: " + str(exc))
         return {"ok": True, "playing": data.path}
 
     @router.post("/api/audio/pause", dependencies=[Depends(admin_auth)])
     def pause_audio():
-        if not mpv_command(["cycle", "pause"]):
+        result = mpv_command(["set_property", "pause", True])
+        if result.get("error") not in (None, "success"):
+            raise HTTPException(409, "Server player is not running")
+        return {"ok": True}
+
+    @router.post("/api/audio/resume", dependencies=[Depends(admin_auth)])
+    def resume_audio():
+        result = mpv_command(["set_property", "pause", False])
+        if result.get("error") not in (None, "success"):
+            raise HTTPException(409, "Server player is not running")
+        return {"ok": True}
+
+    @router.post("/api/audio/seek", dependencies=[Depends(admin_auth)])
+    def seek_audio(data: SeekRequest):
+        result = mpv_command(["seek", data.position, "absolute"])
+        if result.get("error") not in (None, "success"):
             raise HTTPException(409, "Server player is not running")
         return {"ok": True}
 
