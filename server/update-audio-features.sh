@@ -5,6 +5,11 @@ BACKEND="$BASE/backend"
 MAIN="$BACKEND/main.py"
 [[ "$(id -u)" -eq 0 ]] || { echo "Run with sudo"; exit 1; }
 [[ -f "$MAIN" ]] || { echo "Shefo Core V2 not found"; exit 1; }
+CORE_USER="$(systemctl show -p User --value shefo-core-v2.service 2>/dev/null || true)"
+if [[ -n "$CORE_USER" && "$CORE_USER" != "root" ]] && getent group audio >/dev/null; then
+  usermod -aG audio "$CORE_USER"
+  echo "Granted $CORE_USER access to the ALSA audio group."
+fi
 apt-get update -y
 DEBIAN_FRONTEND=noninteractive apt-get install -y mpv
 STAMP="$(date +%Y%m%d-%H%M%S)"
