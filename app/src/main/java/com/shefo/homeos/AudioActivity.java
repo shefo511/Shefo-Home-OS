@@ -82,7 +82,7 @@ public class AudioActivity extends Activity {
         prev.setOnClickListener(v->playIndex(Math.max(0,current-1)));next.setOnClickListener(v->playIndex(Math.min(tracks.length()-1,current+1)));playPause.setOnClickListener(v->togglePlayback());
         LinearLayout vh=row();vh.addView(label("SERVER MASTER VOLUME"),new LinearLayout.LayoutParams(0,-2,1));volumeValue=text("—",11,GREEN);vh.addView(volumeValue);left.addView(vh);
         volume=new SeekBar(this);volume.setMax(100);left.addView(volume);
-        volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int p,boolean u){if(u)volumeValue.setText(p+"%");}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){postVolume(s.getProgress());}});
+        volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int p,boolean u){if(u)volumeValue.setText(p+"%");}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){postVolume(s.getProgress());}});TextView diagnose=button("DIAGNOSE ALSA");LinearLayout.LayoutParams diagnoseLp=new LinearLayout.LayoutParams(-1,dp(34));diagnoseLp.topMargin=dp(5);left.addView(diagnose,diagnoseLp);diagnose.setOnClickListener(v->showAlsaDiagnostics());
         LinearLayout right=col();right.setPadding(dp(13),dp(12),dp(13),dp(10));right.setBackground(surface(PANEL,LINE,18));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,-1,0.55f);rp.leftMargin=dp(12);content.addView(right,rp);
         LinearLayout lh=row();TextView heading=text("Music library",18,WHITE);heading.setTypeface(Typeface.DEFAULT,Typeface.BOLD);lh.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         trackCount=text("LOADING",9,GREEN);trackCount.setPadding(dp(9),dp(6),dp(9),dp(6));trackCount.setBackground(surface(ALT,LINE,20));lh.addView(trackCount);right.addView(lh);
@@ -111,6 +111,19 @@ public class AudioActivity extends Activity {
     private long durationValue(String value){try{return Long.parseLong(value);}catch(Exception e){return 0;}}
     private long durationMs(){try{return Long.parseLong(getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).getString("duration","0"));}catch(Exception e){return 0;}}
     private String timeText(int ms){int sec=Math.max(0,ms/1000);return String.format(Locale.US,"%d:%02d",sec/60,sec%60);}
+    private void showAlsaDiagnostics(){
+        Toast.makeText(this,"Reading server ALSA devices…",Toast.LENGTH_SHORT).show();
+        new Thread(()->{try{
+            JSONObject info=get("/api/audio/diagnostics");
+            String details=info.toString(2);
+            runOnUiThread(()->{
+                TextView body=text(details,11,WHITE);body.setTextIsSelectable(true);body.setPadding(dp(12),dp(10),dp(12),dp(10));
+                ScrollView scroll=new ScrollView(this);scroll.addView(body);
+                new AlertDialog.Builder(this).setTitle("ALSA diagnostics").setView(scroll).setPositiveButton("Close",null).show();
+            });
+        }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Diagnostics failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}},"shefo-alsa-diagnostics").start();
+    }
+
     private void refreshVolume(){if(System.currentTimeMillis()-lastVolumeRefresh<8000)return;lastVolumeRefresh=System.currentTimeMillis();new Thread(()->{try{JSONObject s=get("/api/audio/settings");int v=s.optInt("volume",0);runOnUiThread(()->{if(!volume.isPressed()&&volume.getProgress()!=v){volume.setProgress(v);volumeValue.setText(v+"%");}});}catch(Exception ignored){}},"shefo-volume-sync").start();}
     private void postVolume(int v){try{JSONObject b=new JSONObject();b.put("volume",v);new Thread(()->{try{String result=request("POST","/api/audio/volume",b.toString());JSONObject response=new JSONObject(result);String control=response.optString("control","playback");int actual=response.optInt("volume",v);runOnUiThread(()->volumeValue.setText(actual+"%"));}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"ALSA volume failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}},"shefo-audio-volume").start();}catch(Exception ignored){}}
     private JSONObject get(String p)throws Exception{return new JSONObject(getText(p));}
