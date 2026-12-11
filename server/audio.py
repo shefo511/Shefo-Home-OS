@@ -287,7 +287,7 @@ def register_audio_routes(app, admin_auth, base):
         data["volume"] = current_volume()
         data["volume_control"] = active_mixer_control() or ""
         data["volume_card"], _ = active_mixer_target()
-        data["mixer_controls"] = mixer_controls()
+        data["mixer_controls"] = mixer_controls(data["volume_card"]) if data["volume_card"] is not None else []
         data["server_timestamp"] = time.time()
         data["player_available"] = shutil.which("mpv") is not None
         return data
