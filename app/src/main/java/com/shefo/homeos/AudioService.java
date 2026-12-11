@@ -156,7 +156,7 @@ public class AudioService extends Service {
                     java.io.BufferedReader r=new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(),"UTF-8"));
                     StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line);r.close();c.disconnect();
                     JSONObject state=new JSONObject(b.toString());
-                    if(System.currentTimeMillis()>seekOverrideUntil)if(System.currentTimeMillis()>seekOverrideUntil)save("position",state.optLong("position",0));save("duration",state.optLong("duration",declaredDuration));save("playing",state.optBoolean("playing",false));
+                    if(System.currentTimeMillis()>seekOverrideUntil)save("position",state.optLong("position",0));save("duration",state.optLong("duration",declaredDuration));save("playing",state.optBoolean("playing",false));
                 }catch(Exception ignored){}finally{polling=false;}},"shefo-server-state").start();
             }
         }catch(Exception ignored){}
