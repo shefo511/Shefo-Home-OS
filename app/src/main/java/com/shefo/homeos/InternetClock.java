@@ -45,20 +45,20 @@ public final class InternetClock {
             try {
                 if (Security.getProvider("Conscrypt") == null)
                     Security.insertProviderAt(Conscrypt.newProvider(), 1);
-                long before = SystemClock.elapsedRealtime();
+                long utcBefore = SystemClock.elapsedRealtime();
                 long utc = readEpoch(UTC_URL);
-                long afterUtc = SystemClock.elapsedRealtime();
+                long utcAfter = SystemClock.elapsedRealtime();
+                long cairoBefore = SystemClock.elapsedRealtime();
                 long cairoPseudo = readEpoch(CAIRO_URL);
-                long after = SystemClock.elapsedRealtime();
-                long midpoint = before + (after - before) / 2L;
-                long estimatedUtc = utc + Math.max(0L, midpoint - before);
-                long offset = cairoPseudo - utc;
+                long cairoAfter = SystemClock.elapsedRealtime();
+                long utcMid = utcBefore + (utcAfter - utcBefore) / 2L;
+                long cairoMid = cairoBefore + (cairoAfter - cairoBefore) / 2L;
+                long offset = cairoPseudo - utc - (cairoMid - utcMid);
                 app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                        .putLong("epoch", estimatedUtc)
-                        .putLong("elapsed", midpoint)
+                        .putLong("epoch", utc)
+                        .putLong("elapsed", utcMid)
                         .putLong("cairo_offset", offset)
-                        .putLong("synced_at_elapsed", after)
-                        .putBoolean("dst_active", false)
+                        .putLong("synced_at_elapsed", cairoAfter)
                         .apply();
             } catch (Exception ignored) {
                 // Keep the last known good internet clock. The app remains usable offline.
