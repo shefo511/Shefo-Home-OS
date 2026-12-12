@@ -186,7 +186,17 @@ public class HomeActivity extends Activity {
         @Override public void run() { refreshHomeAudio(); refreshMasterVolume(); handler.postDelayed(this, 1000); }
     };
 
-    private final Runnable internetClockSyncRunnable = new Runnable() {\n        @Override public void run() {\n            InternetClock.sync(HomeActivity.this, () -> runOnUiThread(() -> {\n                updateClock();\n                AlarmReceiver.rescheduleAll(HomeActivity.this);\n            }));\n            handler.postDelayed(this, 30L * 60L * 1000L);\n        }\n    };\n\n    private final Runnable refreshRunnable = new Runnable() {
+    private final Runnable internetClockSyncRunnable = new Runnable() {
+        @Override public void run() {
+            InternetClock.sync(HomeActivity.this, () -> runOnUiThread(() -> {
+                updateClock();
+                AlarmReceiver.rescheduleAll(HomeActivity.this);
+            }));
+            handler.postDelayed(this, 30L * 60L * 1000L);
+        }
+    };
+
+    private final Runnable refreshRunnable = new Runnable() {
         @Override public void run() {
             updateClock();
             refreshCore();
@@ -211,6 +221,8 @@ public class HomeActivity extends Activity {
         buildUi();
         handler.post(refreshRunnable);
         handler.post(homeAudioTicker);
+        handler.removeCallbacks(internetClockSyncRunnable);
+        handler.post(internetClockSyncRunnable);
         loadHomeLibrary();
         handler.postDelayed(idleRunnable, 180000L);
         handler.postDelayed(() -> checkForUpdates(true), 20000L);
@@ -998,7 +1010,17 @@ public class HomeActivity extends Activity {
  LinearLayout volume=horizontal();volume.setPadding(dp(13),dp(5),dp(13),dp(5));volume.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),18));LinearLayout.LayoutParams vlp=new LinearLayout.LayoutParams(-1,dp(56));vlp.topMargin=dp(9);ImageView volumeIcon=new ImageView(this);volumeIcon.setImageResource(android.R.drawable.ic_lock_silent_mode_off);volumeIcon.setColorFilter(GREEN);volume.addView(volumeIcon,new LinearLayout.LayoutParams(dp(22),dp(22)));homeVolumeLabel=eyebrow("SERVER ALSA");volume.addView(homeVolumeLabel,new LinearLayout.LayoutParams(dp(105),-2));homeVolumeSlider=new SeekBar(this);homeVolumeSlider.setMax(100);volume.addView(homeVolumeSlider,new LinearLayout.LayoutParams(0,dp(42),1));homeVolumeText=text("—%",12,GREEN);homeVolumeText.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);volume.addView(homeVolumeText,new LinearLayout.LayoutParams(dp(48),-1));homeVolumeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int x,boolean u){if(u)homeVolumeText.setText(x+"%");}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){setMasterVolume(b.getProgress());}});root.addView(volume);
 }
 
-    private void animateMusicControl(View control) {\n        control.setOnTouchListener((v,event)->{\n            if(event.getAction()==MotionEvent.ACTION_DOWN)\n                v.animate().scaleX(0.92f).scaleY(0.92f).alpha(0.78f).setDuration(90).start();\n            else if(event.getAction()==MotionEvent.ACTION_UP || event.getAction()==MotionEvent.ACTION_CANCEL)\n                v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(140).start();\n            return false;\n        });\n    }\n\n    private long homeTrackDuration() {
+    private void animateMusicControl(View control) {
+        control.setOnTouchListener((v,event)->{
+            if(event.getAction()==MotionEvent.ACTION_DOWN)
+                v.animate().scaleX(0.92f).scaleY(0.92f).alpha(0.78f).setDuration(90).start();
+            else if(event.getAction()==MotionEvent.ACTION_UP || event.getAction()==MotionEvent.ACTION_CANCEL)
+                v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(140).start();
+            return false;
+        });
+    }
+
+    private long homeTrackDuration() {
         try { return Long.parseLong(getSharedPreferences(AudioService.PREFS, MODE_PRIVATE).getString("duration", "0")); }
         catch (Exception e) { return 0; }
     }
@@ -1150,8 +1172,8 @@ public class HomeActivity extends Activity {
     }
 
     private void updateClock() {
-        Date now = new Date(System.currentTimeMillis() + serverClockOffsetMs);
-        java.util.TimeZone cairo = java.util.TimeZone.getTimeZone("Africa/Cairo");
+        Date now = new Date(InternetClock.now(this) + InternetClock.cairoOffset(this));
+        java.util.TimeZone cairo = java.util.TimeZone.getTimeZone("UTC");
         boolean twelveHour = getSharedPreferences("shefo_ui_prefs", MODE_PRIVATE).getBoolean("12h", true);
         SimpleDateFormat timeFormat = new SimpleDateFormat(twelveHour ? "h:mm a" : "HH:mm", Locale.US);
         timeFormat.setTimeZone(cairo);
@@ -1172,9 +1194,10 @@ public class HomeActivity extends Activity {
         return super.dispatchTouchEvent(event);
     }
 
-    @Override protected void onPause(){handler.removeCallbacks(refreshRunnable);handler.removeCallbacks(homeAudioTicker);handler.removeCallbacks(idleRunnable);super.onPause();}
+    @Override protected void onPause(){handler.removeCallbacks(refreshRunnable);handler.removeCallbacks(homeAudioTicker);handler.removeCallbacks(internetClockSyncRunnable);handler.removeCallbacks(idleRunnable);super.onPause();}
     @Override protected void onResume() {
         super.onResume();
+        handler.removeCallbacks(internetClockSyncRunnable);handler.post(internetClockSyncRunnable);
         try{String cached=getSharedPreferences("shefo_music_cache",MODE_PRIVATE).getString("items","");if(cached.length()>2){homeLibrary=new JSONArray(cached);homeLibraryLoaded=true;}}catch(Exception ignored){}ambient=false;handler.removeCallbacks(refreshRunnable);handler.removeCallbacks(homeAudioTicker);handler.post(refreshRunnable);handler.post(homeAudioTicker);handler.removeCallbacks(idleRunnable);handler.postDelayed(idleRunnable,180000L);
         if (homeVolumeSlider != null) refreshMasterVolume();
         if (weatherCityText != null) { lastWeatherRefresh = 0; refreshWeather(); }
