@@ -29,9 +29,24 @@ public class AlarmActivity extends Activity{
  }
  private GradientDrawable alarmChip(boolean checked){int accent=GREEN;GradientDrawable shape=new GradientDrawable();shape.setShape(GradientDrawable.RECTANGLE);shape.setCornerRadius(dp(15));shape.setColor(checked?accent:Color.argb(30,Color.red(accent),Color.green(accent),Color.blue(accent)));shape.setStroke(dp(1),checked?accent:ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",0).getInt("theme",0)));return shape;}
  private void saveAlarm(int hour,int minute,boolean[] selected,int[] values,JSONObject existing){
-  try{Calendar w=Calendar.getInstance();w.set(Calendar.HOUR_OF_DAY,hour);w.set(Calendar.MINUTE,minute);w.set(Calendar.SECOND,0);w.set(Calendar.MILLISECOND,0);if(w.getTimeInMillis()<=System.currentTimeMillis())w.add(Calendar.DAY_OF_YEAR,1);
-   JSONObject item=existing==null?new JSONObject():existing;long id=existing==null?System.currentTimeMillis():existing.optLong("id",System.currentTimeMillis());item.put("id",id);item.put("time",w.getTimeInMillis());item.put("label","Shefo Home alarm");JSONArray repeat=new JSONArray();for(int i=0;i<7;i++)if(selected[i])repeat.put(values[i]);item.put("days",repeat);
-   if(existing==null)alarms.put(item);save();AlarmReceiver.schedule(this,item);render();Toast.makeText(this,repeat.length()==0?"One-time alarm saved":"Repeating alarm saved",Toast.LENGTH_SHORT).show();
+  try{
+   long now=InternetClock.now(this),offset=InternetClock.cairoOffset(this);
+   Calendar w=Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+   w.setTimeInMillis(now+offset);
+   w.set(Calendar.HOUR_OF_DAY,hour);w.set(Calendar.MINUTE,minute);
+   w.set(Calendar.SECOND,0);w.set(Calendar.MILLISECOND,0);
+   if(w.getTimeInMillis()-offset<=now)w.add(Calendar.DAY_OF_YEAR,1);
+   JSONObject item=existing==null?new JSONObject():existing;
+   long id=existing==null?now:existing.optLong("id",now);
+   item.put("id",id);item.put("time",w.getTimeInMillis()-offset);
+   item.put("hour",hour);item.put("minute",minute);
+   item.put("label","Shefo Home alarm");
+   JSONArray repeat=new JSONArray();
+   for(int i=0;i<7;i++)if(selected[i])repeat.put(values[i]);
+   item.put("days",repeat);
+   if(existing==null)alarms.put(item);
+   save();AlarmReceiver.schedule(this,item);render();
+   Toast.makeText(this,repeat.length()==0?"One-time alarm saved":"Repeating alarm saved",Toast.LENGTH_SHORT).show();
   }catch(Exception e){Toast.makeText(this,"Could not save alarm",Toast.LENGTH_LONG).show();}
  }
  private String repeatLabel(JSONObject item){JSONArray days=item.optJSONArray("days");if(days==null||days.length()==0)return "ONCE";String[] names={"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};StringBuilder b=new StringBuilder();for(int i=0;i<days.length();i++){int day=days.optInt(i);if(day>=Calendar.SUNDAY&&day<=Calendar.SATURDAY){if(b.length()>0)b.append("  ·  ");b.append(names[day-Calendar.SUNDAY]);}}return b.length()==0?"ONCE":"REPEATS  ·  "+b.toString();}
