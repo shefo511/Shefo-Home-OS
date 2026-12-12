@@ -221,8 +221,6 @@ public class HomeActivity extends Activity {
         buildUi();
         handler.post(refreshRunnable);
         handler.post(homeAudioTicker);
-        handler.removeCallbacks(internetClockSyncRunnable);
-        handler.post(internetClockSyncRunnable);
         loadHomeLibrary();
         handler.postDelayed(idleRunnable, 180000L);
         handler.postDelayed(() -> checkForUpdates(true), 20000L);
@@ -1194,7 +1192,7 @@ public class HomeActivity extends Activity {
         return super.dispatchTouchEvent(event);
     }
 
-    @Override protected void onPause(){handler.removeCallbacks(refreshRunnable);handler.removeCallbacks(homeAudioTicker);handler.removeCallbacks(internetClockSyncRunnable);handler.removeCallbacks(idleRunnable);super.onPause();}
+    @Override protected void onPause(){handler.removeCallbacks(refreshRunnable);handler.removeCallbacks(homeAudioTicker);handler.removeCallbacks(idleRunnable);super.onPause();}
     @Override protected void onResume() {
         super.onResume();
         handler.removeCallbacks(internetClockSyncRunnable);handler.post(internetClockSyncRunnable);
@@ -1206,7 +1204,7 @@ public class HomeActivity extends Activity {
 
     @Override protected void onDestroy() {
         handler.removeCallbacks(refreshRunnable);
-        handler.removeCallbacks(homeAudioTicker);handler.removeCallbacks(idleRunnable);
+        handler.removeCallbacks(homeAudioTicker);handler.removeCallbacks(internetClockSyncRunnable);handler.removeCallbacks(idleRunnable);
         super.onDestroy();
     }
 }
