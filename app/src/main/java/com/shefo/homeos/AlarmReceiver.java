@@ -96,6 +96,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             return;
         }
         if(Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) {
+            InternetClock.resetForBoot(c);
             final PendingResult pendingResult=goAsync();
             InternetClock.sync(c,()->{
                 restore(c);
