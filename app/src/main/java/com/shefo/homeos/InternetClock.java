@@ -11,6 +11,8 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
 /** Internet-backed UTC clock plus the current Africa/Cairo UTC offset.
  * Uses elapsedRealtime after synchronization, so device clock edits do not move alarms.
@@ -45,18 +47,16 @@ public final class InternetClock {
             try {
                 if (Security.getProvider("Conscrypt") == null)
                     Security.insertProviderAt(Conscrypt.newProvider(), 1);
-                long utcBefore = SystemClock.elapsedRealtime();
-                long utc = readEpoch(UTC_URL);
-                long utcAfter = SystemClock.elapsedRealtime();
-                long cairoBefore = SystemClock.elapsedRealtime();
-                long cairoPseudo = readEpoch(CAIRO_URL);
-                long cairoAfter = SystemClock.elapsedRealtime();
-                long utcMid = utcBefore + (utcAfter - utcBefore) / 2L;
-                long cairoMid = cairoBefore + (cairoAfter - cairoBefore) / 2L;
-                long offset = cairoPseudo - utc - (cairoMid - utcMid);
+                FutureTask<Sample> utcTask = new FutureTask<>(() -> readSample(UTC_URL));
+                FutureTask<Sample> cairoTask = new FutureTask<>(() -> readSample(CAIRO_URL));
+                new Thread(utcTask, "shefo-time-utc").start();
+                new Thread(cairoTask, "shefo-time-cairo").start();
+                Sample utc = utcTask.get(9, TimeUnit.SECONDS);
+                Sample cairo = cairoTask.get(9, TimeUnit.SECONDS);
+                long offset = cairo.epoch - utc.epoch - (cairo.elapsed - utc.elapsed);
                 app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                        .putLong("epoch", utc)
-                        .putLong("elapsed", utcMid)
+                        .putLong("epoch", utc.epoch)
+                        .putLong("elapsed", utc.elapsed)
                         .putLong("cairo_offset", offset)
                         .putLong("synced_at_elapsed", cairoAfter)
                         .apply();
@@ -68,10 +68,16 @@ public final class InternetClock {
         }, "shefo-internet-clock").start();
     }
 
-    private static long readEpoch(String endpoint) throws Exception {
+    private static final class Sample {
+        final long epoch;
+        final long elapsed;
+        Sample(long epoch, long elapsed) { this.epoch = epoch; this.elapsed = elapsed; }
+    }
+
+    private static Sample readSample(String endpoint) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(endpoint).openConnection();
-        c.setConnectTimeout(8000);
-        c.setReadTimeout(8000);
+        c.setConnectTimeout(5000);
+        c.setReadTimeout(5000);
         c.setUseCaches(false);
         c.setRequestProperty("Accept", "application/json");
         try {
@@ -90,7 +96,7 @@ public final class InternetClock {
             f.setTimeZone(TimeZone.getTimeZone("UTC"));
             Date parsed = f.parse(value.substring(0, 19));
             if (parsed == null) throw new Exception("Invalid time value");
-            return parsed.getTime();
+            return new Sample(parsed.getTime(), SystemClock.elapsedRealtime());
         } finally {
             c.disconnect();
         }
