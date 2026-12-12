@@ -188,11 +188,11 @@ public class HomeActivity extends Activity {
 
     private final Runnable internetClockSyncRunnable = new Runnable() {
         @Override public void run() {
+            AlarmReceiver.scheduleClockSync(HomeActivity.this);
             InternetClock.sync(HomeActivity.this, () -> runOnUiThread(() -> {
                 updateClock();
                 AlarmReceiver.rescheduleAll(HomeActivity.this);
             }));
-            handler.postDelayed(this, 30L * 60L * 1000L);
         }
     };
 
