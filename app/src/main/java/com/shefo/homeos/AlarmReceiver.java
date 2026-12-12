@@ -14,6 +14,8 @@ import java.util.TimeZone;
 public class AlarmReceiver extends BroadcastReceiver {
     private static final String ACTION_ALARM="com.shefo.homeos.ACTION_ALARM";
     private static final String ACTION_STOP="com.shefo.homeos.ACTION_STOP_ALARM";
+    private static final String ACTION_TIME_SYNC="com.shefo.homeos.ACTION_TIME_SYNC";
+    private static final long SYNC_INTERVAL=30L*60L*1000L;
     private static final TimeZone UTC=TimeZone.getTimeZone("UTC");
 
     private static PendingIntent pending(Context c,long id) {
@@ -77,6 +79,22 @@ public class AlarmReceiver extends BroadcastReceiver {
         manager.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP,
                 SystemClock.elapsedRealtime()+delay,operation);
     }
+    public static void scheduleClockSync(Context c) {
+        Intent i=new Intent(c,AlarmReceiver.class);
+        i.setAction(ACTION_TIME_SYNC);
+        i.setData(Uri.parse("shefo://clock-sync"));
+        PendingIntent operation=PendingIntent.getBroadcast(c,0x5348,i,PendingIntent.FLAG_UPDATE_CURRENT);
+        AlarmManager manager=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
+        manager.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                SystemClock.elapsedRealtime()+SYNC_INTERVAL,operation);
+    }
+    private void runClockSync(Context c,PendingResult result) {
+        InternetClock.sync(c,()->{
+            rescheduleAll(c);
+            scheduleClockSync(c);
+            result.finish();
+        });
+    }
     public static void cancel(Context c,long id) {
         AlarmManager manager=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
         PendingIntent operation=pending(c,id);
@@ -91,6 +109,10 @@ public class AlarmReceiver extends BroadcastReceiver {
     }
     @Override public void onReceive(Context c,Intent i) {
         if(i==null)return;
+        if(ACTION_TIME_SYNC.equals(i.getAction())) {
+            runClockSync(c,goAsync());
+            return;
+        }
         if(ACTION_STOP.equals(i.getAction())) {
             stopAlarm(c,i.getLongExtra("alarm_id",0));
             return;
@@ -100,6 +122,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             final PendingResult pendingResult=goAsync();
             InternetClock.sync(c,()->{
                 restore(c);
+                scheduleClockSync(c);
                 pendingResult.finish();
             });
             return;
