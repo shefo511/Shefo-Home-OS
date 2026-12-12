@@ -58,7 +58,7 @@ public final class InternetClock {
                         .putLong("epoch", utc.epoch)
                         .putLong("elapsed", utc.elapsed)
                         .putLong("cairo_offset", offset)
-                        .putLong("synced_at_elapsed", cairoAfter)
+                        .putLong("synced_at_elapsed", cairo.elapsed)
                         .apply();
             } catch (Exception ignored) {
                 // Keep the last known good internet clock. The app remains usable offline.
