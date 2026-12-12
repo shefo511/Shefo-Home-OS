@@ -37,7 +37,12 @@ public final class InternetClock {
                 .getLong("cairo_offset", TimeZone.getTimeZone("Africa/Cairo").getOffset(System.currentTimeMillis()));
     }
 
-    public static void resetForBoot(Context context) {\n        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()\n                .putLong("epoch", 0L).putLong("elapsed", 0L).apply();\n    }\n\n    public static boolean isSynchronized(Context context) {
+    public static void resetForBoot(Context context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putLong("epoch", 0L).putLong("elapsed", 0L).apply();
+    }
+
+    public static boolean isSynchronized(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("epoch", 0L) > 0L;
     }
 
