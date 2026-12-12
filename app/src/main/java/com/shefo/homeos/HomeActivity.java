@@ -369,95 +369,276 @@ public class HomeActivity extends Activity {
         updateClock();
     }
 
-    // Apple Home-inspired landscape dashboard. This is a layout variant, not only a palette.
+    // ---- Apple Home-style dashboard, tuned for the 7" 1280x800 tablet (about 960x600 dp) ----
+    private int themeIndex() {
+        return getSharedPreferences("shefo_ui_prefs", MODE_PRIVATE).getInt("theme", 0);
+    }
+
+    private boolean appleTheme() {
+        return ShefoTheme.isApple(themeIndex());
+    }
+
+    private GradientDrawable circle(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setColor(color);
+        return d;
+    }
+
+    private TextView boldText(String value, int size, int color) {
+        TextView v = text(value, size, color);
+        v.setTypeface(ShefoTypography.get(this, Typeface.BOLD));
+        return v;
+    }
+
+    private LinearLayout.LayoutParams cell(int heightDp, boolean last) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(heightDp), 1);
+        if (!last) p.rightMargin = dp(8);
+        return p;
+    }
+
     private void buildAppleHomeUi() {
-        LinearLayout root=horizontal();
+        final int stroke = ShefoTheme.surfaceStroke(themeIndex());
+        LinearLayout root = horizontal();
         applyHomeBackground(root);
-        LinearLayout sidebar=vertical();
-        sidebar.setPadding(dp(12),dp(18),dp(10),dp(12));
-        sidebar.setBackground(surface(Color.argb(218,Color.red(PANEL),Color.green(PANEL),Color.blue(PANEL)),ShefoTheme.surfaceStroke( getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),22));
-        LinearLayout.LayoutParams sideParams=new LinearLayout.LayoutParams(dp(154),-1);
-        sideParams.setMargins(dp(10),dp(10),dp(8),dp(10));
-        root.addView(sidebar,sideParams);
-        TextView logo=text("⌂  SHEFO",19,WHITE);logo.setTypeface(ShefoTypography.get(this, Typeface.BOLD));sidebar.addView(logo);
-        TextView homeLabel=eyebrow("MY HOME");homeLabel.setPadding(dp(5),dp(18),0,dp(8));sidebar.addView(homeLabel);
-        addAppleNav(sidebar,"⌂","Home",null,true);
-        addAppleNav(sidebar,"▦","Devices",DevicesActivity.class,false);
-        addAppleNav(sidebar,"♫","Music",AudioActivity.class,false);
-        addAppleNav(sidebar,"◷","Alarms",AlarmActivity.class,false);
-        View spacer=new View(this);sidebar.addView(spacer,new LinearLayout.LayoutParams(1,0,1));
-        addAppleNav(sidebar,"⚙","Appearance",UiSettingsActivity.class,false);
-        TextView local=text("LOCAL NETWORK\nSHEFO CORE V2",9,MUTED);local.setPadding(dp(5),dp(12),0,0);sidebar.addView(local);
 
-        LinearLayout main=vertical();
-        LinearLayout.LayoutParams mainParams=new LinearLayout.LayoutParams(0,-1,1);
-        mainParams.setMargins(0,dp(10),dp(12),dp(10));root.addView(main,mainParams);
-        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(Color.TRANSPARENT);scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);
-        LinearLayout content=vertical();content.setPadding(dp(14),dp(8),dp(14),dp(12));scroll.addView(content);
-        LinearLayout header=horizontal();
-        LinearLayout heading=vertical();
-        TextView title=text("My Home",29,WHITE);title.setTypeface(ShefoTypography.get(this, Typeface.BOLD));heading.addView(title);
-        TextView subtitle=text("Your home, at a glance.",11,MUTED);subtitle.setPadding(0,dp(4),0,0);heading.addView(subtitle);
-        header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
-        LinearLayout clock=vertical();clock.setGravity(Gravity.RIGHT);
-        clockText=text("--:--",32,WHITE);dateText=text("--",10,MUTED);dateText.setGravity(Gravity.RIGHT);
-        clock.addView(clockText);clock.addView(dateText);header.addView(clock);
-        ImageView settings=new ImageView(this);settings.setImageResource(android.R.drawable.ic_menu_preferences);settings.setColorFilter(GREEN);settings.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),22));
-        LinearLayout.LayoutParams setP=new LinearLayout.LayoutParams(dp(42),dp(42));setP.leftMargin=dp(12);header.addView(settings,setP);settings.setOnClickListener(v->showSettingsDialog());
+        LinearLayout sidebar = vertical();
+        sidebar.setPadding(dp(14), dp(20), dp(12), dp(14));
+        sidebar.setBackground(surface(Color.argb(218, Color.red(PANEL), Color.green(PANEL), Color.blue(PANEL)), stroke, 26));
+        LinearLayout.LayoutParams sideParams = new LinearLayout.LayoutParams(dp(176), -1);
+        sideParams.setMargins(dp(12), dp(12), dp(8), dp(12));
+        root.addView(sidebar, sideParams);
+        sidebar.addView(boldText("⌂  SHEFO", 21, WHITE));
+        TextView homeLabel = boldText("MY HOME", 11, MUTED);
+        homeLabel.setPadding(dp(6), dp(22), 0, dp(8));
+        sidebar.addView(homeLabel);
+        addAppleNav(sidebar, "⌂", "Home", null, true);
+        addAppleNav(sidebar, "▦", "Devices", DevicesActivity.class, false);
+        addAppleNav(sidebar, "♫", "Music", AudioActivity.class, false);
+        addAppleNav(sidebar, "◷", "Alarms", AlarmActivity.class, false);
+        sidebar.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
+        addAppleNav(sidebar, "⚙", "Appearance", UiSettingsActivity.class, false);
+        TextView local = text("LOCAL NETWORK\nSHEFO CORE V2", 10, MUTED);
+        local.setPadding(dp(6), dp(12), 0, 0);
+        sidebar.addView(local);
+
+        LinearLayout main = vertical();
+        LinearLayout.LayoutParams mainParams = new LinearLayout.LayoutParams(0, -1, 1);
+        mainParams.setMargins(0, dp(12), dp(14), dp(12));
+        root.addView(main, mainParams);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Color.TRANSPARENT);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout content = vertical();
+        content.setPadding(dp(12), dp(6), dp(12), dp(14));
+        scroll.addView(content);
+
+        LinearLayout header = horizontal();
+        LinearLayout heading = vertical();
+        heading.addView(boldText("Home", 34, WHITE));
+        TextView subtitle = text("Your home, at a glance.", 13, MUTED);
+        subtitle.setPadding(0, dp(4), 0, 0);
+        heading.addView(subtitle);
+        header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout clock = vertical();
+        clock.setGravity(Gravity.RIGHT);
+        clockText = text("--:--", 32, WHITE);
+        dateText = text("--", 12, MUTED);
+        dateText.setGravity(Gravity.RIGHT);
+        dateText.setPadding(0, dp(3), 0, 0);
+        clock.addView(clockText);
+        clock.addView(dateText);
+        header.addView(clock);
+        ImageView settings = new ImageView(this);
+        settings.setImageResource(android.R.drawable.ic_menu_preferences);
+        settings.setColorFilter(GREEN);
+        settings.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        settings.setPadding(dp(11), dp(11), dp(11), dp(11));
+        settings.setBackground(circle(PANEL));
+        LinearLayout.LayoutParams setP = new LinearLayout.LayoutParams(dp(46), dp(46));
+        setP.leftMargin = dp(14);
+        header.addView(settings, setP);
+        settings.setOnClickListener(v -> showSettingsDialog());
         content.addView(header);
-        LinearLayout categories=horizontal();LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(76));cp.topMargin=dp(16);cp.bottomMargin=dp(13);
-        categories.addView(statusCard("CORE SERVER","CHECKING…",true),new LinearLayout.LayoutParams(0,-1,1));
-        View gap=new View(this);categories.addView(gap,new LinearLayout.LayoutParams(dp(8),1));
-        categories.addView(statusCard("ESP8266","WAITING…",false),new LinearLayout.LayoutParams(0,-1,1));
-        LinearLayout count=vertical();count.setPadding(dp(13),dp(10),dp(13),dp(8));count.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),18));
-        count.addView(eyebrow("CONNECTED"));deviceCountText=text("— devices",17,WHITE);deviceCountText.setTypeface(ShefoTypography.get(this, Typeface.BOLD));count.addView(deviceCountText);
-        categories.addView(gapCopy(),new LinearLayout.LayoutParams(dp(8),1));categories.addView(count,new LinearLayout.LayoutParams(0,-1,1));content.addView(categories,cp);
-        TextView categoriesTitle=eyebrow("CATEGORIES");categoriesTitle.setPadding(0,dp(2),0,dp(7));content.addView(categoriesTitle);
-        LinearLayout categoryRow=horizontal();
-        categoryRow.addView(appleCategory("Climate","❄",0),new LinearLayout.LayoutParams(0,dp(72),1));
-        categoryRow.addView(appleCategory("Lights","☼",1),new LinearLayout.LayoutParams(0,dp(72),1));
-        categoryRow.addView(appleCategory("Security","⌑",2),new LinearLayout.LayoutParams(0,dp(72),1));
-        categoryRow.addView(appleCategory("Speakers","♫",3),new LinearLayout.LayoutParams(0,dp(72),1));
+
+        LinearLayout pills = horizontal();
+        pills.addView(applePill("CORE SERVER", "CHECKING…", 0), cell(62, false));
+        pills.addView(applePill("ESP8266", "WAITING…", 1), cell(62, false));
+        pills.addView(applePill("DEVICES", "—", 2), cell(62, true));
+        LinearLayout.LayoutParams pillsParams = new LinearLayout.LayoutParams(-1, -2);
+        pillsParams.topMargin = dp(16);
+        pillsParams.bottomMargin = dp(12);
+        content.addView(pills, pillsParams);
+
+        LinearLayout categoryRow = horizontal();
+        categoryRow.addView(appleCategory("Climate", "❄", 0), cell(66, false));
+        categoryRow.addView(appleCategory("Lights", "☼", 1), cell(66, false));
+        categoryRow.addView(appleCategory("Security", "⌑", 2), cell(66, false));
+        categoryRow.addView(appleCategory("Speakers", "♫", 3), cell(66, true));
         content.addView(categoryRow);
+
         addHomeWidgets(content);
-        LinearLayout section=horizontal();TextView fav=text("Favorites",20,WHITE);fav.setTypeface(ShefoTypography.get(this, Typeface.BOLD));section.addView(fav,new LinearLayout.LayoutParams(0,-2,1));
-        TextView live=text("LIVE",9,GREEN);live.setTypeface(ShefoTypography.get(this, Typeface.BOLD));live.setPadding(dp(10),dp(6),dp(10),dp(6));live.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),20));section.addView(live);
-        LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(-1,-2);slp.topMargin=dp(12);slp.bottomMargin=dp(9);content.addView(section,slp);
-        deviceGrid=vertical();deviceGrid.setPadding(0,0,0,dp(4));deviceListText=text("Connecting to your home…",13,MUTED);deviceListText.setPadding(dp(15),dp(18),dp(15),dp(18));deviceListText.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),18));deviceGrid.addView(deviceListText);content.addView(deviceGrid);
-        infoText=text("LOCAL NETWORK  •  AUTO REFRESH 30 SEC",9,MUTED);infoText.setGravity(Gravity.CENTER);infoText.setPadding(0,dp(12),0,0);content.addView(infoText);
-        main.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        setContentView(root);root.setAlpha(0f);root.animate().alpha(1f).setDuration(180).start();updateClock();
+
+        LinearLayout section = horizontal();
+        section.addView(boldText("Favorites", 22, WHITE), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView live = boldText("LIVE", 10, GREEN);
+        live.setPadding(dp(11), dp(6), dp(11), dp(6));
+        live.setBackground(surface(PANEL, stroke, 20));
+        section.addView(live);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
+        slp.topMargin = dp(16);
+        slp.bottomMargin = dp(10);
+        content.addView(section, slp);
+
+        deviceGrid = vertical();
+        deviceGrid.setPadding(0, 0, 0, dp(4));
+        deviceListText = text("Connecting to your home…", 14, MUTED);
+        deviceListText.setPadding(dp(16), dp(20), dp(16), dp(20));
+        deviceListText.setBackground(surface(PANEL, stroke, 22));
+        deviceGrid.addView(deviceListText);
+        content.addView(deviceGrid);
+
+        infoText = text("LOCAL NETWORK  •  AUTO REFRESH 30 SEC", 10, MUTED);
+        infoText.setGravity(Gravity.CENTER);
+        infoText.setPadding(0, dp(12), 0, 0);
+        content.addView(infoText);
+
+        main.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(root);
+        root.setAlpha(0f);
+        root.animate().alpha(1f).setDuration(180).start();
+        updateClock();
     }
 
-    private View appleCategory(String label,String glyph,int type){
-        LinearLayout tile=vertical();tile.setGravity(Gravity.CENTER);tile.setPadding(dp(4),dp(6),dp(4),dp(5));
-        tile.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)),16));
-        TextView icon=text(glyph,18,GREEN);icon.setGravity(Gravity.CENTER);tile.addView(icon);
-        TextView title=text(label,9,WHITE);title.setGravity(Gravity.CENTER);tile.addView(title);
-        TextView count=text("—",9,MUTED);count.setGravity(Gravity.CENTER);
-        if(type==0)appleClimateCount=count;else if(type==1)appleLightsCount=count;else if(type==2)appleSecurityCount=count;else appleSpeakersCount=count;
-        tile.addView(count);tile.setOnClickListener(v->startActivity(new Intent(this,DevicesActivity.class)));return tile;
+    private View applePill(String title, String initial, int kind) {
+        LinearLayout pill = vertical();
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPadding(dp(16), dp(8), dp(14), dp(8));
+        pill.setBackground(surface(PANEL, ShefoTheme.surfaceStroke(themeIndex()), 20));
+        pill.addView(boldText(title, 11, MUTED));
+        TextView value = boldText(initial, 17, WHITE);
+        value.setPadding(0, dp(3), 0, 0);
+        pill.addView(value);
+        if (kind == 0) connectionText = value;
+        else if (kind == 1) espText = value;
+        else deviceCountText = value;
+        return pill;
     }
-    private void updateAppleCategories(JSONArray devices){
-        if(appleClimateCount==null)return;
-        int[] counts=new int[4];
-        for(int i=0;i<devices.length();i++){JSONObject d=devices.optJSONObject(i);if(d==null)continue;
-            String k=(d.optString("icon","")+" "+d.optString("name","")).toLowerCase(Locale.US);
-            if(k.contains("ac")||k.contains("air")||k.contains("climate")||k.contains("fan")||k.contains("temp"))counts[0]++;
-            else if(k.contains("light")||k.contains("bulb")||k.contains("lamp"))counts[1]++;
-            else if(k.contains("door")||k.contains("lock")||k.contains("camera")||k.contains("security")||k.contains("motion")||k.contains("pir"))counts[2]++;
-            else if(k.contains("speaker")||k.contains("audio")||k.contains("tv")||k.contains("music"))counts[3]++;
+
+    private View appleCategory(String label, String glyph, int type) {
+        LinearLayout tile = horizontal();
+        tile.setPadding(dp(12), dp(8), dp(10), dp(8));
+        tile.setBackground(surface(PANEL, ShefoTheme.surfaceStroke(themeIndex()), 20));
+        TextView icon = text(glyph, 18, GREEN);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(circle(Color.argb(46, Color.red(GREEN), Color.green(GREEN), Color.blue(GREEN))));
+        tile.addView(icon, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        LinearLayout labels = vertical();
+        labels.setPadding(dp(10), 0, 0, 0);
+        labels.addView(boldText(label, 14, WHITE));
+        TextView count = text("—", 12, MUTED);
+        count.setPadding(0, dp(2), 0, 0);
+        labels.addView(count);
+        tile.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+        if (type == 0) appleClimateCount = count;
+        else if (type == 1) appleLightsCount = count;
+        else if (type == 2) appleSecurityCount = count;
+        else appleSpeakersCount = count;
+        tile.setOnClickListener(v -> startActivity(new Intent(this, DevicesActivity.class)));
+        return tile;
+    }
+
+    private void updateAppleCategories(JSONArray devices) {
+        if (appleClimateCount == null || appleLightsCount == null
+                || appleSecurityCount == null || appleSpeakersCount == null) return;
+        int[] counts = new int[4];
+        for (int i = 0; i < devices.length(); i++) {
+            JSONObject d = devices.optJSONObject(i);
+            if (d == null) continue;
+            String k = (d.optString("icon", "") + " " + d.optString("name", "")).toLowerCase(Locale.US);
+            if (k.matches(".*\\b(ac|a/c)\\b.*") || k.contains("air") || k.contains("climate") || k.contains("fan") || k.contains("temp")) counts[0]++;
+            else if (k.contains("light") || k.contains("bulb") || k.contains("lamp")) counts[1]++;
+            else if (k.contains("door") || k.contains("lock") || k.contains("camera") || k.contains("security") || k.contains("motion") || k.contains("pir")) counts[2]++;
+            else if (k.contains("speaker") || k.contains("audio") || k.contains("tv") || k.contains("music")) counts[3]++;
         }
-        appleClimateCount.setText(counts[0]+" items");appleLightsCount.setText(counts[1]+" items");appleSecurityCount.setText(counts[2]+" items");appleSpeakersCount.setText(counts[3]+" items");
+        appleClimateCount.setText(counts[0] + (counts[0] == 1 ? " item" : " items"));
+        appleLightsCount.setText(counts[1] + (counts[1] == 1 ? " item" : " items"));
+        appleSecurityCount.setText(counts[2] + (counts[2] == 1 ? " item" : " items"));
+        appleSpeakersCount.setText(counts[3] + (counts[3] == 1 ? " item" : " items"));
     }
-    private View gapCopy(){View v=new View(this);return v;}
-    private void addAppleNav(LinearLayout parent,String glyph,String label,Class<?> target,boolean selected){
-        LinearLayout item=horizontal();item.setPadding(dp(9),dp(9),dp(6),dp(9));
-        item.setBackground(surface(selected?Color.argb(45,Color.red(GREEN),Color.green(GREEN),Color.blue(GREEN)):Color.TRANSPARENT,selected?ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",6)):Color.TRANSPARENT,13));
-        TextView icon=text(glyph,17,selected?GREEN:MUTED);item.addView(icon,new LinearLayout.LayoutParams(dp(25),-2));
-        TextView name=text(label,12,selected?WHITE:MUTED);name.setTypeface(ShefoTypography.get(this,selected?Typeface.BOLD:Typeface.NORMAL));item.addView(name);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(42));lp.topMargin=dp(3);parent.addView(item,lp);
-        if(target!=null)item.setOnClickListener(v->{if(target==UiSettingsActivity.class)startActivityForResult(new Intent(this,target),77);else startActivity(new Intent(this,target));});
+
+    private void addAppleNav(LinearLayout parent, String glyph, String label, final Class<?> target, boolean selected) {
+        LinearLayout item = horizontal();
+        item.setPadding(dp(10), 0, dp(8), 0);
+        int fill = selected ? Color.argb(48, Color.red(GREEN), Color.green(GREEN), Color.blue(GREEN)) : Color.TRANSPARENT;
+        item.setBackground(surface(fill, selected ? ShefoTheme.surfaceStroke(themeIndex()) : Color.TRANSPARENT, 14));
+        TextView icon = text(glyph, 18, selected ? GREEN : MUTED);
+        icon.setGravity(Gravity.CENTER);
+        item.addView(icon, new LinearLayout.LayoutParams(dp(28), -2));
+        TextView name = text(label, 14, selected ? WHITE : MUTED);
+        name.setTypeface(ShefoTypography.get(this, selected ? Typeface.BOLD : Typeface.NORMAL));
+        name.setPadding(dp(4), 0, 0, 0);
+        item.addView(name);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(46));
+        lp.topMargin = dp(4);
+        parent.addView(item, lp);
+        if (target != null) {
+            item.setOnClickListener(v -> {
+                if (target == UiSettingsActivity.class) startActivityForResult(new Intent(this, target), 77);
+                else startActivity(new Intent(this, target));
+            });
+        }
+    }
+
+    // Apple Home accessory tile: icon top-left, name and state bottom-left, tap anywhere to toggle.
+    private View appleDeviceCard(JSONObject device) {
+        final boolean dark = ShefoTheme.isDark(themeIndex());
+        final String deviceId = device.optString("id", "");
+        final boolean linked = isTruthy(device.opt("relay_enabled")) && deviceId.length() > 0;
+        final boolean on = linked && currentDeviceState(device);
+
+        final int onFill = Color.argb(245, 255, 255, 255);
+        final int onText = Color.rgb(28, 28, 30);
+        final int onSub = Color.rgb(99, 99, 106);
+        final int iconOn = Color.rgb(255, 159, 10);
+        final int iconOff = dark ? Color.argb(40, 255, 255, 255) : Color.argb(30, 0, 0, 0);
+
+        LinearLayout tile = vertical();
+        tile.setPadding(dp(14), dp(12), dp(14), dp(12));
+        tile.setBackground(on
+                ? surface(onFill, Color.TRANSPARENT, 22)
+                : surface(PANEL_ALT, ShefoTheme.surfaceStroke(themeIndex()), 22));
+
+        TextView icon = text(deviceGlyph(device.optString("icon", "")), 19, on ? Color.WHITE : WHITE);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(circle(on ? iconOn : iconOff));
+        tile.addView(icon, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        tile.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
+
+        TextView name = boldText(device.optString("name", "Unnamed device"), 15, on ? onText : WHITE);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tile.addView(name);
+
+        String room = device.optString("room", "");
+        String stateWord = !linked ? "Not linked" : (on ? "On" : "Off");
+        String detail = (room.length() > 0 && !"Unassigned".equalsIgnoreCase(room) && !"null".equals(room))
+                ? room + "  ·  " + stateWord : stateWord;
+        final TextView sub = text(detail, 12, on ? onSub : MUTED);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        sub.setPadding(0, dp(3), 0, 0);
+        sub.setTag("apple");
+        tile.addView(sub);
+
+        if (linked) {
+            tile.setOnClickListener(v -> {
+                sub.setText("Sending…");
+                setDeviceState(deviceId, !on, sub);
+            });
+        }
+        return tile;
     }
 
     private View statusCard(String title, String initial, boolean server) {
@@ -756,8 +937,10 @@ public class HomeActivity extends Activity {
                     connectionText.setTextColor(GREEN);
                     espText.setText(espOnline ? "●  ONLINE" : "○  OFFLINE");
                     espText.setTextColor(espOnline ? GREEN : MUTED);
-                    deviceCountText.setText(String.valueOf(deviceArray.length()));
-                    timerCountText.setText(String.valueOf(finalTimerCount));
+                    int deviceTotal = deviceArray.length();
+                    deviceCountText.setText(appleTheme() ? (deviceTotal + (deviceTotal == 1 ? " device" : " devices")) : String.valueOf(deviceTotal));
+                    if (timerCountText != null) timerCountText.setText(String.valueOf(finalTimerCount));
+                    updateAppleCategories(deviceArray);
                     renderDevices(deviceArray);
                     infoText.setText("SHEFO CORE V2  •  " + serverUrl);
                 });
@@ -778,24 +961,39 @@ public class HomeActivity extends Activity {
             deviceGrid.addView(empty);
             return;
         }
+        final boolean apple = appleTheme();
+        final int cols = apple ? 3 : 2;
+        final int tileHeight = apple ? dp(112) : dp(164);
         LinearLayout row = null;
+        int placed = 0;
         for (int i = 0; i < devices.length(); i++) {
             JSONObject device = devices.optJSONObject(i);
             if (device == null) continue;
-            if (i % 2 == 0) {
+            int col = placed % cols;
+            if (col == 0) {
                 row = horizontal();
                 LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-                if (i > 0) rp.topMargin = dp(10);
+                if (placed > 0) rp.topMargin = dp(apple ? 12 : 10);
                 deviceGrid.addView(row, rp);
             }
-            View tile = deviceCard(device);
-            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, dp(164), 1);
-            if (i % 2 == 0) tp.rightMargin = dp(5); else tp.leftMargin = dp(5);
+            View tile = apple ? appleDeviceCard(device) : deviceCard(device);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, tileHeight, 1);
+            if (col > 0) tp.leftMargin = dp(apple ? 6 : 5);
+            if (col < cols - 1) tp.rightMargin = dp(apple ? 6 : 5);
             row.addView(tile, tp);
+            placed++;
         }
-        if (devices.length() % 2 != 0 && row != null) {
-            View spacer = new View(this);
-            row.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
+        if (row != null) {
+            int filled = placed % cols;
+            if (filled != 0) {
+                for (int c = filled; c < cols; c++) {
+                    View spacer = new View(this);
+                    LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, 1, 1);
+                    if (c > 0) sp.leftMargin = dp(apple ? 6 : 5);
+                    if (c < cols - 1) sp.rightMargin = dp(apple ? 6 : 5);
+                    row.addView(spacer, sp);
+                }
+            }
         }
     }
 
@@ -856,7 +1054,7 @@ public class HomeActivity extends Activity {
         String v = value.toLowerCase(Locale.US);
         if (v.contains("light") || v.contains("bulb")) return "☼";
         if (v.contains("fan")) return "✳";
-        if (v.contains("ac") || v.contains("air")) return "❄";
+        if (v.matches(".*\\b(ac|a/c)\\b.*") || v.contains("air")) return "❄";
         if (v.contains("tv") || v.contains("screen")) return "▣";
         if (v.contains("door") || v.contains("lock")) return "⌑";
         if (v.contains("sensor")) return "◉";
@@ -938,12 +1136,12 @@ public class HomeActivity extends Activity {
                 control.setEnabled(true);
                 if (resultCode >= 200 && resultCode < 300) {
                     Toast.makeText(HomeActivity.this, targetState ? "ON command queued" : "OFF command queued", Toast.LENGTH_SHORT).show();
-                    control.setText("UPDATING…");
+                    control.setText(control.getTag() != null ? "Updating…" : "UPDATING…");
                     handler.postDelayed(() -> refreshCore(), 900);
                 } else {
                     String message = resultCode < 0 ? resultBody : ("Command failed (" + resultCode + ")");
                     Toast.makeText(HomeActivity.this, message, Toast.LENGTH_LONG).show();
-                    control.setText(targetState ? "TURN ON" : "TURN OFF");
+                    control.setText(control.getTag() != null ? "Failed - tap to retry" : (targetState ? "TURN ON" : "TURN OFF"));
                 }
             });
         }, "shefo-device-command").start();
@@ -956,7 +1154,7 @@ public class HomeActivity extends Activity {
             espText.setText("—  UNKNOWN");
             espText.setTextColor(MUTED);
             deviceCountText.setText("—");
-            timerCountText.setText("—");
+            if (timerCountText != null) timerCountText.setText("—");
             deviceGrid.removeAllViews();
             TextView message = text("Can't reach Shefo Core V2. Check the local network.", 13, MUTED);
             message.setPadding(dp(16), dp(20), dp(16), dp(20));
@@ -972,7 +1170,7 @@ public class HomeActivity extends Activity {
             espText.setText("TOKEN REQUIRED");
             espText.setTextColor(Color.rgb(220, 190, 105));
             deviceCountText.setText("—");
-            timerCountText.setText("—");
+            if (timerCountText != null) timerCountText.setText("—");
             deviceGrid.removeAllViews();
             TextView message = text("Open settings and enter the Core Admin API token.", 13, MUTED);
             message.setPadding(dp(16), dp(20), dp(16), dp(20));

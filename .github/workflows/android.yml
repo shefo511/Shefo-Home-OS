@@ -96,12 +96,18 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Read app version
+        id: appver
+        run: |
+          VERSION=$(grep -oP "versionName '\K[^']+" app/build.gradle)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Publish GitHub Release
         if: env.RELEASE_BUILD == 'true' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.7.0
-          name: Shefo Home OS v0.7.0
+          tag_name: v${{ steps.appver.outputs.version }}
+          name: Shefo Home OS v${{ steps.appver.outputs.version }}
           target_commitish: main
           files: app/build/outputs/apk/release/app-release.apk
           overwrite_files: true
