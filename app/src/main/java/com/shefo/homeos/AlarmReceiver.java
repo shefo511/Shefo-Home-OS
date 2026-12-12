@@ -60,7 +60,16 @@ public class AlarmReceiver extends BroadcastReceiver {
         long now=InternetClock.now(c);
         long offset=InternetClock.cairoOffset(c);
         long when=alarm.optLong("time",0L);
-        if(repeats(alarm))when=nextOccurrence(alarm,now,offset);
+        if(repeats(alarm)) {
+            when=nextOccurrence(alarm,now,offset);
+        } else if(alarm.has("year")&&alarm.has("month")&&alarm.has("day")
+                &&alarm.has("hour")&&alarm.has("minute")) {
+            Calendar target=Calendar.getInstance(UTC);
+            target.clear();
+            target.set(alarm.optInt("year"),alarm.optInt("month"),alarm.optInt("day"),
+                    alarm.optInt("hour"),alarm.optInt("minute"),0);
+            when=target.getTimeInMillis()-offset;
+        }
         if(when<=now)return;
         long delay=when-now;
         AlarmManager manager=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
