@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [ main, feature/theme-gallery-apple-home, feature/apple-typography-noto-arabic, feature/music-performance-sound-system-polish ]
+    branches: [ main, feature/theme-gallery-apple-home, feature/apple-typography-noto-arabic, feature/music-performance-sound-system-polish, feature/internet-clock-devices-music-ui-v0.7.0 ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -100,8 +100,8 @@ jobs:
         if: env.RELEASE_BUILD == 'true' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.6.3
-          name: Shefo Home OS v0.6.3
+          tag_name: v0.7.0
+          name: Shefo Home OS v0.7.0
           target_commitish: main
           files: app/build/outputs/apk/release/app-release.apk
           overwrite_files: true

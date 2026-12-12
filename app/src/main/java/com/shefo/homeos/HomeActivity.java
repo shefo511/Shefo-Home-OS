@@ -167,7 +167,7 @@ public class HomeActivity extends Activity {
     private String lastHomeArtPath = "";
     private TextView weatherCityText, weatherTempText, weatherConditionText;
     private long lastWeatherRefresh = 0;
-    private volatile long serverClockOffsetMs = 0;
+
     private LinearLayout deviceGrid;
     private TextView appleClimateCount,appleLightsCount,appleSecurityCount,appleSpeakersCount;
     private String serverUrl, apiToken;
@@ -184,6 +184,16 @@ public class HomeActivity extends Activity {
 
     private final Runnable homeAudioTicker = new Runnable() {
         @Override public void run() { refreshHomeAudio(); refreshMasterVolume(); handler.postDelayed(this, 1000); }
+    };
+
+    private final Runnable internetClockSyncRunnable = new Runnable() {
+        @Override public void run() {
+            AlarmReceiver.scheduleClockSync(HomeActivity.this);
+            InternetClock.sync(HomeActivity.this, () -> runOnUiThread(() -> {
+                updateClock();
+                AlarmReceiver.rescheduleAll(HomeActivity.this);
+            }));
+        }
     };
 
     private final Runnable refreshRunnable = new Runnable() {
@@ -992,11 +1002,21 @@ public class HomeActivity extends Activity {
  LinearLayout heading=horizontal();heading.addView(eyebrow("NOW PLAYING"),new LinearLayout.LayoutParams(0,-2,1));TextView open=text("OPEN MUSIC  ↗",9,GREEN);open.setGravity(Gravity.RIGHT);heading.addView(open);music.addView(heading);
  LinearLayout main=horizontal();main.setGravity(Gravity.CENTER_VERTICAL);main.setPadding(0,dp(7),0,dp(5));homeAlbumArt=new ImageView(this);homeAlbumArt.setScaleType(ImageView.ScaleType.CENTER_CROP);homeAlbumArt.setImageResource(android.R.drawable.ic_media_play);homeAlbumArt.setBackground(surface(PANEL_ALT,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),15));main.addView(homeAlbumArt,new LinearLayout.LayoutParams(dp(66),dp(66)));
  LinearLayout info=vertical();info.setGravity(Gravity.CENTER_VERTICAL);info.setPadding(dp(10),0,dp(4),0);homeTrackName=text("Nothing playing",14,WHITE);homeTrackName.setTypeface(ShefoTypography.get(this, Typeface.BOLD));homeTrackName.setSingleLine(true);homeTrackName.setEllipsize(android.text.TextUtils.TruncateAt.END);homeTrackArtist=text("Your music will appear here",10,MUTED);homeTrackArtist.setSingleLine(true);homeTrackArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);info.addView(homeTrackName);info.addView(homeTrackArtist);main.addView(info,new LinearLayout.LayoutParams(0,dp(66),1));music.addView(main,new LinearLayout.LayoutParams(-1,0,1));
- LinearLayout controls=horizontal();controls.setGravity(Gravity.CENTER);TextView previous=text("◀|",18,WHITE),next=text("|▶",18,WHITE);previous.setGravity(Gravity.CENTER);next.setGravity(Gravity.CENTER);previous.setBackground(surface(PANEL_ALT,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),13));next.setBackground(surface(PANEL_ALT,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),13));homePlayButton=text("▶",18,GREEN);homePlayButton.setGravity(Gravity.CENTER);homePlayButton.setBackground(surface(PANEL_ALT,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),14));controls.addView(previous,new LinearLayout.LayoutParams(dp(46),dp(34)));LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(dp(48),dp(34));pp.leftMargin=dp(12);pp.rightMargin=dp(12);controls.addView(homePlayButton,pp);controls.addView(next,new LinearLayout.LayoutParams(dp(46),dp(34)));previous.setOnClickListener(v->changeHomeTrack(-1));next.setOnClickListener(v->changeHomeTrack(1));homePlayButton.setOnClickListener(v->toggleHomePlayback());open.setOnClickListener(v->startActivity(new Intent(HomeActivity.this,AudioActivity.class)));main.setOnClickListener(v->startActivity(new Intent(HomeActivity.this,AudioActivity.class)));music.addView(controls);
+ LinearLayout controls=horizontal();controls.setGravity(Gravity.CENTER);TextView previous=text("◀|",18,WHITE),next=text("|▶",18,WHITE);previous.setGravity(Gravity.CENTER);next.setGravity(Gravity.CENTER);previous.setBackground(surface(PANEL_ALT,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),13));next.setBackground(surface(PANEL_ALT,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),13));homePlayButton=text("▶",18,GREEN);homePlayButton.setGravity(Gravity.CENTER);homePlayButton.setBackground(surface(PANEL_ALT,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),14));controls.addView(previous,new LinearLayout.LayoutParams(dp(46),dp(34)));LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(dp(48),dp(34));pp.leftMargin=dp(12);pp.rightMargin=dp(12);controls.addView(homePlayButton,pp);controls.addView(next,new LinearLayout.LayoutParams(dp(46),dp(34)));animateMusicControl(previous);animateMusicControl(homePlayButton);animateMusicControl(next);previous.setOnClickListener(v->changeHomeTrack(-1));next.setOnClickListener(v->changeHomeTrack(1));homePlayButton.setOnClickListener(v->toggleHomePlayback());open.setOnClickListener(v->startActivity(new Intent(HomeActivity.this,AudioActivity.class)));main.setOnClickListener(v->startActivity(new Intent(HomeActivity.this,AudioActivity.class)));music.addView(controls);
  homeTrackProgress=new SeekBar(this);homeTrackProgress.setMax(1000);homeTrackProgress.setPadding(dp(2),0,dp(2),0);homeTrackProgress.setMinimumHeight(dp(28));homeTrackProgress.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int x,boolean u){}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){int target=(int)(homeTrackDuration()*b.getProgress()/1000f);homeSeekPendingUntil=System.currentTimeMillis()+3500L;getSharedPreferences(AudioService.PREFS,MODE_PRIVATE).edit().putString("position",String.valueOf(target)).apply();Intent i=new Intent(HomeActivity.this,AudioService.class);i.setAction(AudioService.ACTION_SEEK);i.putExtra("position",target);startService(i);}});music.addView(homeTrackProgress,new LinearLayout.LayoutParams(-1,dp(30)));
  LinearLayout weather=vertical();weather.setPadding(dp(15),dp(12),dp(15),dp(12));weather.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),22));LinearLayout.LayoutParams wlp=new LinearLayout.LayoutParams(0,dp(180),1f);wlp.leftMargin=dp(10);widgets.addView(weather,wlp);LinearLayout wh=horizontal();wh.addView(eyebrow("LOCAL WEATHER"),new LinearLayout.LayoutParams(0,-2,1));ImageView weatherIcon=new ImageView(this);weatherIcon.setImageResource(android.R.drawable.ic_menu_compass);weatherIcon.setColorFilter(GREEN);wh.addView(weatherIcon,new LinearLayout.LayoutParams(dp(18),dp(18)));weather.addView(wh);weatherCityText=text("GIZA",10,MUTED);weatherCityText.setSingleLine(true);weatherCityText.setPadding(0,dp(6),0,0);weather.addView(weatherCityText);weatherTempText=text("—°",40,WHITE);weather.addView(weatherTempText);weatherConditionText=text("Set location in settings",10,MUTED);weatherConditionText.setSingleLine(true);weatherConditionText.setEllipsize(android.text.TextUtils.TruncateAt.END);weather.addView(weatherConditionText);weather.setOnClickListener(v->startActivityForResult(new Intent(HomeActivity.this,UiSettingsActivity.class),77));root.addView(widgets);
  LinearLayout volume=horizontal();volume.setPadding(dp(13),dp(5),dp(13),dp(5));volume.setBackground(surface(PANEL,ShefoTheme.surfaceStroke(getSharedPreferences("shefo_ui_prefs",MODE_PRIVATE).getInt("theme",0)),18));LinearLayout.LayoutParams vlp=new LinearLayout.LayoutParams(-1,dp(56));vlp.topMargin=dp(9);ImageView volumeIcon=new ImageView(this);volumeIcon.setImageResource(android.R.drawable.ic_lock_silent_mode_off);volumeIcon.setColorFilter(GREEN);volume.addView(volumeIcon,new LinearLayout.LayoutParams(dp(22),dp(22)));homeVolumeLabel=eyebrow("SERVER ALSA");volume.addView(homeVolumeLabel,new LinearLayout.LayoutParams(dp(105),-2));homeVolumeSlider=new SeekBar(this);homeVolumeSlider.setMax(100);volume.addView(homeVolumeSlider,new LinearLayout.LayoutParams(0,dp(42),1));homeVolumeText=text("—%",12,GREEN);homeVolumeText.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);volume.addView(homeVolumeText,new LinearLayout.LayoutParams(dp(48),-1));homeVolumeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int x,boolean u){if(u)homeVolumeText.setText(x+"%");}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){setMasterVolume(b.getProgress());}});root.addView(volume);
 }
+
+    private void animateMusicControl(View control) {
+        control.setOnTouchListener((v,event)->{
+            if(event.getAction()==MotionEvent.ACTION_DOWN)
+                v.animate().scaleX(0.92f).scaleY(0.92f).alpha(0.78f).setDuration(90).start();
+            else if(event.getAction()==MotionEvent.ACTION_UP || event.getAction()==MotionEvent.ACTION_CANCEL)
+                v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(140).start();
+            return false;
+        });
+    }
 
     private long homeTrackDuration() {
         try { return Long.parseLong(getSharedPreferences(AudioService.PREFS, MODE_PRIVATE).getString("duration", "0")); }
@@ -1059,7 +1079,7 @@ public class HomeActivity extends Activity {
             BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));StringBuilder body=new StringBuilder();String line;while((line=reader.readLine())!=null)body.append(line);reader.close();JSONObject settings=new JSONObject(body.toString());
             String output=getSharedPreferences("shefo_audio_routing",MODE_PRIVATE).getString("output",settings.optString("output","tablet"));int value;
             if("server".equals(output))value=settings.optInt("volume",0);else{AudioManager am=(AudioManager)getSystemService(AUDIO_SERVICE);int max=am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);value=max>0?Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC)*100f/max):0;}
-            if(settings.has("server_timestamp"))serverClockOffsetMs=(long)(settings.optDouble("server_timestamp")*1000L)-System.currentTimeMillis();final int shown=value;
+            final int shown=value;
             runOnUiThread(()->{homeVolumeLabel.setText("server".equals(output)?"SERVER ALSA":"ANDROID VOLUME");if(!homeVolumeSlider.isPressed()&&homeVolumeSlider.getProgress()!=shown)homeVolumeSlider.setProgress(shown);homeVolumeText.setText(shown+"%");});
         }catch(Exception ignored){String output=getSharedPreferences("shefo_audio_routing",MODE_PRIVATE).getString("output","tablet");if(!"server".equals(output)){AudioManager am=(AudioManager)getSystemService(AUDIO_SERVICE);int max=am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);int v=max>0?Math.round(am.getStreamVolume(AudioManager.STREAM_MUSIC)*100f/max):0;final int shown=v;runOnUiThread(()->{homeVolumeLabel.setText("ANDROID SYSTEM");homeVolumeSlider.setVisibility(View.GONE);if(!homeVolumeSlider.isPressed())homeVolumeSlider.setProgress(shown);homeVolumeText.setText(shown+"%");});}}finally{if(c!=null)c.disconnect();}},"shefo-master-volume").start();
     }
@@ -1150,8 +1170,8 @@ public class HomeActivity extends Activity {
     }
 
     private void updateClock() {
-        Date now = new Date(System.currentTimeMillis() + serverClockOffsetMs);
-        java.util.TimeZone cairo = java.util.TimeZone.getTimeZone("Africa/Cairo");
+        Date now = new Date(InternetClock.now(this) + InternetClock.cairoOffset(this));
+        java.util.TimeZone cairo = java.util.TimeZone.getTimeZone("UTC");
         boolean twelveHour = getSharedPreferences("shefo_ui_prefs", MODE_PRIVATE).getBoolean("12h", true);
         SimpleDateFormat timeFormat = new SimpleDateFormat(twelveHour ? "h:mm a" : "HH:mm", Locale.US);
         timeFormat.setTimeZone(cairo);
@@ -1175,6 +1195,7 @@ public class HomeActivity extends Activity {
     @Override protected void onPause(){handler.removeCallbacks(refreshRunnable);handler.removeCallbacks(homeAudioTicker);handler.removeCallbacks(idleRunnable);super.onPause();}
     @Override protected void onResume() {
         super.onResume();
+        handler.removeCallbacks(internetClockSyncRunnable);handler.post(internetClockSyncRunnable);
         try{String cached=getSharedPreferences("shefo_music_cache",MODE_PRIVATE).getString("items","");if(cached.length()>2){homeLibrary=new JSONArray(cached);homeLibraryLoaded=true;}}catch(Exception ignored){}ambient=false;handler.removeCallbacks(refreshRunnable);handler.removeCallbacks(homeAudioTicker);handler.post(refreshRunnable);handler.post(homeAudioTicker);handler.removeCallbacks(idleRunnable);handler.postDelayed(idleRunnable,180000L);
         if (homeVolumeSlider != null) refreshMasterVolume();
         if (weatherCityText != null) { lastWeatherRefresh = 0; refreshWeather(); }
@@ -1183,7 +1204,7 @@ public class HomeActivity extends Activity {
 
     @Override protected void onDestroy() {
         handler.removeCallbacks(refreshRunnable);
-        handler.removeCallbacks(homeAudioTicker);handler.removeCallbacks(idleRunnable);
+        handler.removeCallbacks(homeAudioTicker);handler.removeCallbacks(internetClockSyncRunnable);handler.removeCallbacks(idleRunnable);
         super.onDestroy();
     }
 }
